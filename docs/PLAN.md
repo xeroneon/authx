@@ -103,6 +103,11 @@ import/export — no backend, no network permission.
     scanner preview screen → BackHandler back to Add form → BackHandler back to vault list.
     Camera QR *scanning itself* is still manual QA on a physical phone (emulator virtual scene
     has no QR code; decoder is unit-tested against generated QR images).
+  - **Released as Android v0.2.0** (`android-v0.2.0`, asset `authx-native-v0.2.0.apk`,
+    3,293,229 B, SHA-256
+    `1b87430604b07d24f588a4fbeed2a15eb9de92553ed99cb939e82ea12152978c`, commit `b7d4b6a`,
+    release id 152 on `xeroneon/authx-releases`, verified anonymously; upgrades v0.1.0 in
+    place).
 - **Next: M3 — daily-driver polish** (Keystore-wrapped DEK + biometric unlock, issuer icons,
   search/folders, clock-skew warning, passphrase change).
 
