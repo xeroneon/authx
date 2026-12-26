@@ -172,6 +172,11 @@ import/export — no backend, no network permission.
     Not exercised: real fingerprint/face sensor UI on a physical phone (same CryptoObject
     code path was driven through the device-credential prompt); API 26–29 behavior (their
     prompt combos are coded but untested on those OS versions).
+  - **Released as Android v0.3.0** (`android-v0.3.0`, asset `authx-native-v0.3.0.apk`,
+    3,570,283 B, SHA-256
+    `fffbeaece22df5c9caa714ec236d3c4a078813e4b9e1c3fd36efd7a2b08930ba`, commit `45ec8b4`,
+    release id 155 on `xeroneon/authx-releases`, verified anonymously; upgrades v0.2.0 in
+    place).
 - **Next: M4 — optional native integrations** (AutofillService, Quick Settings tile, SAF
   backup location); any cloud sync remains a new product decision.
 
