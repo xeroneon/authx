@@ -1,6 +1,6 @@
 # AuthX — Architecture & Plan
 
-**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26**
+**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26** · **M6 shipped 2026-12-26**
 **Date:** 2026-12-25
 **Working name:** AuthX (workspace `~/.t3/projects/authx`)
 
@@ -18,7 +18,7 @@ import/export — no backend, no network permission.
 |---|---|---|
 | D1 | Platform | **Fully native Android** — Kotlin + Jetpack Compose, Material 3, `dev.xeroneon.authx`, minSdk 26 / compile+target 36. No Capacitor, no WebView, no PWA. |
 | D2 | Architecture | **Local-only vault.** No server, no account, no sync service. The app ships **no INTERNET permission**; seeds can only leave via a user-initiated export file. |
-| D3 | Crypto at rest | Random 256-bit data key (DEK) encrypts the vault (AES-256-GCM, 128-bit tag, per-save random IV); the DEK is wrapped by a PBKDF2-HMAC-SHA256 passphrase key (210 000 iterations, 16-byte salt) in the vault envelope. Since M3 the same DEK can **also** be wrapped by an Android Keystore AES-256-GCM key that requires user authentication per use (BiometricPrompt `CryptoObject`; biometrics and, on API 30+, device credential) — stored in `filesDir/vault/biometric.json`, bound to the vault's KDF salt. The passphrase remains the portable fallback; changing the passphrase re-wraps the DEK with a new salt and turns biometric unlock off (re-enable in Settings). |
+| D3 | Crypto at rest | Random 256-bit data key (DEK) encrypts the vault (AES-256-GCM, 128-bit tag, per-save random IV); the DEK is wrapped by a PBKDF2-HMAC-SHA256 passphrase key (210 000 iterations, 16-byte salt) in the vault envelope. Since M3 the same DEK can **also** be wrapped by an Android Keystore AES-256-GCM key that requires user authentication per use (BiometricPrompt `CryptoObject`; biometrics and, on API 30+, device credential) — stored in `filesDir/vault/biometric.json`, bound to the vault's KDF salt. The passphrase remains the portable fallback; changing the passphrase re-wraps the DEK with a new salt and turns biometric unlock off (re-enable in Settings). Since M6 the Keystore key is requested in StrongBox on API 28+ devices that advertise it (falling back to TEE/software), and Settings reports the key's backing from `KeyInfo` (see `SECURITY.md`). |
 | D4 | Import / export | QR scan from camera (CameraX + ZXing core), `otpauth://` paste, **Ente Auth import** (encrypted export v1 via Argon2id + libsodium secretstream, or plain-text/HTML `otpauth://` export), and AuthX's own backup file. Export: encrypted backup JSON (own backup passphrase, preferred) + plain `otpauth://` list behind an explicit warning. Since M5 `otpauth://hotp` links are supported (a non-negative `counter` is required); plain-text export writes `otpauth://hotp/...&counter=N` for HOTP accounts. |
 | D5 | Open source & distribution | AGPL-3.0 from day 1: Forgejo `xeroneon/authx` + public GitHub mirror. Signed APKs published to public Forgejo `xeroneon/authx-releases`, Obtainium-compatible (tag `android-v<semver>`, asset `authx-native-v<semver>.apk`, versionCode `major*10000+minor*100+patch`). Release builds are R8-minified (`isMinifyEnabled`/`isShrinkResources`; keep rules in `app/proguard-rules.pro`). |
 | D6 | Third-party code | No Google/Play services, no Firebase, no analytics, no network stack (no OkHttp in the app). Only standard AndroidX + Compose + androidx.biometric/fragment (BiometricPrompt) + CameraX (preview/analysis) + ZXing core (QR decode) + BouncyCastle (Argon2id only, for Ente exports). M4's AutofillService and Quick Settings tile use platform APIs only; the manifest declares a launcher `<queries>` intent so app labels can be read for ranking (no `QUERY_ALL_PACKAGES`, no permissions). |
@@ -315,8 +315,50 @@ import/export — no backend, no network permission.
     `9da623c27ba9d08a1e8ed46cc94140ab046faa4713efc2c23194be7db4723856`, commit `9cf0d53`,
     release id 164 on `xeroneon/authx-releases`, verified anonymously; upgrades v0.4.0 in
     place).
-- **Next: backlog** (hardware-backed attestation notes). Any cloud sync remains a new
-  product decision (would add a network permission).
+- **M6 — hardware-backed key protection & attestation notes. shipped 2026-12-26.**
+  - `platform/BiometricVault.kt`: `createKey()` prefers StrongBox on API 28+ when
+    `PackageManager.FEATURE_STRONGBOX_KEYSTORE` is advertised (`setIsStrongBoxBacked(true)`);
+    on `StrongBoxUnavailableException` falls back to a normal Keystore key (TEE/software).
+    Existing keys are not migrated (alias stays `authx.vault.v1`). New
+    `keySecurity(): KeystoreSecurity?` reads `KeyInfo`: API 31+ `securityLevel` →
+    StrongBox / TEE / Software / Unknown; API 26–30 `isInsideSecureHardware` → TEE / Software
+    (via `SecretKeyFactory.getInstance(alg, "AndroidKeyStore").getKeySpec(key,
+    KeyInfo::class.java)`).
+  - `core/KeystoreProtection.kt` (pure Kotlin, no android imports) + `KeystoreProtectionTest`:
+    labels and Settings subtitles for each backing and for "not enrolled".
+  - Controller: `keystoreSecurity` state (init + `refreshEnvironment()`, set on enroll
+    success, cleared on disable / biometric invalidation).
+  - Settings → Security: read-only `InfoRow` **Keystore key protection** under Biometric
+    unlock — `Off — enable biometric unlock to wrap the vault key in Android Keystore`,
+    `StrongBox — …`, `Hardware-backed (TEE) — …`,
+    `Software-backed — this device reports no hardware keystore; the key is still
+    Keystore-wrapped`, or `Unknown — …`.
+  - `SECURITY.md`: new "Key protection" and "Hardware-backed key protection & attestation
+    notes (M6)" sections — StrongBox preference + fallback, what Keystore enforces (DEK
+    wrapped, per-use auth `CryptoObject`, biometric-enrollment invalidation, blob bound to
+    vault KDF salt), what Settings reports (local KeyInfo; emulators read Software-backed),
+    attestation scope (Android key-attestation cert chains are for remote verifiers; AuthX has
+    no server/INTERNET and trusts the OS KeyInfo report), out-of-scope (rooted/compromised
+    OS, same-user malicious system components, non-hardware-bound passphrase path).
+  - Tests: **137 JVM** (+3 KeystoreProtectionTest; FAILED 0).
+  - Emulator E2E (Android 14, release APK upgraded from v0.5.0; AVD advertises
+    `android.hardware.hardware_keystore=300`, no StrongBox feature):
+    - Upgrade kept the vault + 5 accounts (HOTP counters 6/9 intact).
+    - Settings before enrollment: Keystore row
+      `Off — enable biometric unlock to wrap the vault key in Android Keystore`.
+    - Enroll (device PIN 1234): `Biometric unlock enabled`; Keystore row
+      `Software-backed — this device reports no hardware keystore; the key is still
+      Keystore-wrapped`; `biometric.json` 151 B `-rw-------` present.
+    - Lock → biometric prompt → PIN → vault unlocked; Settings label still Software-backed.
+    - Disable: `Biometric unlock turned off`, Keystore row back to Off, `biometric.json`
+      deleted.
+  - Not exercised on hardware: StrongBox-backed key creation, a TEE-backed report, and the
+    `StrongBoxUnavailableException` fallback (the emulator exposes neither StrongBox nor a
+    hardware-backed keystore, so it honestly reports Software-backed). API 26–30
+    `isInsideSecureHardware` path not exercised (AVD is API 34).
+  - **Released as Android v0.6.0** — release line added below after publish.
+- **Next: backlog** (none open — the hardware-backed attestation notes shipped in M6). Any
+  cloud sync remains a new product decision (would add a network permission).
 
 ### Milestone ladder
 
@@ -325,7 +367,9 @@ import/export — no backend, no network permission.
 - **M3 — daily-driver polish.** DONE 2026-12-25 (see above).
 - **M4 — optional native integrations.** DONE 2026-12-25 (see above).
 - **M5 — HOTP accounts.** DONE 2026-12-26 (see above).
-- **Backlog:** hardware-backed attestation notes.
+- **M6 — hardware-backed key protection & attestation notes.** DONE 2026-12-26 (see above).
+- **Backlog:** none open. Cloud sync remains a new product decision (would add a network
+  permission).
 - **Dropped from scope (owner decision, 2026-12-26):** Wear OS companion and iOS client.
   AuthX stays an Android-only app.
 

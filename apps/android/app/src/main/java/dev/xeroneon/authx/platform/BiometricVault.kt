@@ -1,20 +1,25 @@
 package dev.xeroneon.authx.platform
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
+import android.security.keystore.StrongBoxUnavailableException
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import dev.xeroneon.authx.core.BiometricBlobCodec
 import dev.xeroneon.authx.core.BiometricBlobException
+import dev.xeroneon.authx.core.KeystoreSecurity
 import java.io.File
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 
 /**
@@ -214,7 +219,50 @@ class BiometricVault(context: Context) {
         return builder.build()
     }
 
+    /**
+     * How the Keystore protects the biometric-unlock key, or null when no key exists.
+     * API 31+: KeyInfo.securityLevel (StrongBox / trusted environment / software);
+     * API 26–30: KeyInfo.isInsideSecureHardware (true -> TEE, false -> software).
+     */
+    fun keySecurity(): KeystoreSecurity? {
+        val key = keyOrNull() ?: return null
+        return try {
+            val factory = SecretKeyFactory.getInstance(key.algorithm, ANDROID_KEYSTORE)
+            val info = factory.getKeySpec(key, KeyInfo::class.java) as KeyInfo
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                when (info.securityLevel) {
+                    KeyProperties.SECURITY_LEVEL_STRONGBOX -> KeystoreSecurity.STRONGBOX
+                    KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> KeystoreSecurity.TEE
+                    KeyProperties.SECURITY_LEVEL_SOFTWARE -> KeystoreSecurity.SOFTWARE
+                    else -> KeystoreSecurity.UNKNOWN
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                if (info.isInsideSecureHardware) KeystoreSecurity.TEE else KeystoreSecurity.SOFTWARE
+            }
+        } catch (_: Exception) {
+            KeystoreSecurity.UNKNOWN
+        }
+    }
+
+    /** Create a Keystore key, preferring StrongBox on API 28+ devices that advertise it. */
     private fun createKey(): SecretKey {
+        if (supportsStrongBox()) {
+            try {
+                return generateKey(strongBox = true)
+            } catch (_: StrongBoxUnavailableException) {
+                // Device advertised StrongBox but it is busy/unusable: fall back to a normal
+                // Keystore key (TEE or software-backed, as the device provides).
+            }
+        }
+        return generateKey(strongBox = false)
+    }
+
+    private fun supportsStrongBox(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
+
+    private fun generateKey(strongBox: Boolean): SecretKey {
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         val builder = KeyGenParameterSpec.Builder(
             ALIAS,
@@ -232,6 +280,9 @@ class BiometricVault(context: Context) {
             )
         } else {
             builder.setUserAuthenticationValidityDurationSeconds(-1)
+        }
+        if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            builder.setIsStrongBoxBacked(true)
         }
         generator.init(builder.build())
         return generator.generateKey()

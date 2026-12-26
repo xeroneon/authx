@@ -43,5 +43,9 @@ M1–M3 shipped:
   show `HOTP · Counter N` with a **Next code** button that advances and persists the
   counter. Plain-text export writes `otpauth://hotp/…&counter=N`; encrypted backups keep
   type + counter; autofill shows HOTP codes too (counter advances only via Next code).
+- **Hardware-backed key protection (M6):** the biometric-unlock key asks for StrongBox on
+  supporting devices (TEE/software fallback); Settings → Security shows the Keystore
+  backing the OS reports for the key. Attestation scope and limits are documented in
+  [SECURITY.md](SECURITY.md).
 
-Backlog (hardware-backed attestation notes) — see [docs/PLAN.md](docs/PLAN.md).
+Backlog: none open — see [docs/PLAN.md](docs/PLAN.md).

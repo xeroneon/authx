@@ -1,12 +1,18 @@
-# apps/android — native AuthX client (M5)
+# apps/android — native AuthX client (M6)
 
 Kotlin + Jetpack Compose app for AuthX (`dev.xeroneon.authx`). Fully native — no WebView, no
 Capacitor, no network permission (CAMERA + normal USE_BIOMETRIC/USE_FINGERPRINT only). See
 [docs/PLAN.md](../../docs/PLAN.md) for the milestone plan and
 [docs/build-apk.md](../../docs/build-apk.md) for builds and signed releases.
 
-## What exists (M1–M5)
+## What exists (M1–M6)
 
+- **Hardware-backed key protection (M6):** `platform/BiometricVault.kt` creates the
+  biometric-unlock Keystore key in StrongBox when the device advertises it (API 28+; falls
+  back to TEE/software on `StrongBoxUnavailableException`), and `keySecurity()` reports the
+  `KeyInfo` backing; `core/KeystoreProtection.kt` holds labels; Settings → Security shows a
+  read-only **Keystore key protection** row. Details/limits in
+  [SECURITY.md](../../SECURITY.md).
 - **Encrypted vault** at `filesDir/vault/authx.vault`: AES-256-GCM payload encrypted with a
   random 256-bit data key (DEK), DEK wrapped by a PBKDF2-HMAC-SHA256 passphrase key
   (210 000 iterations, per-vault salt). Atomic write, fresh IV every save.
@@ -72,6 +78,7 @@ app/src/main/java/dev/xeroneon/authx/
   autofill/AutofillAuthActivity.kt  unlock-for-autofill activity (passphrase/biometric)
   tile/AuthxTileService.kt    Quick Settings tile (live code / copy / open app)
   core/OtpFieldMatcher.kt  OTP field heuristics + account ranking
+  core/KeystoreProtection.kt  Keystore backing labels + Settings subtitles (M6)
   core/TotpEngine.kt       pure Kotlin HOTP/TOTP + Base32
   core/VaultCrypto.kt      envelope JSON + PBKDF2 + AES-256-GCM wrap/encrypt helpers
   core/VaultModels.kt      VaultAccount / VaultPayload, display + sort helpers
@@ -103,12 +110,12 @@ flock /tmp/orb-gradle.lock ./gradlew --no-daemon :app:assembleDebug
 # release is R8-minified (app/proguard-rules.pro) — see docs/build-apk.md
 ```
 
-JVM tests: 134 (RFC 4226 HOTP + RFC 6238 TOTP vectors, vault crypto round-trip + tamper
+JVM tests: 137 (RFC 4226 HOTP + RFC 6238 TOTP vectors, vault crypto round-trip + tamper
 detection, vault file lifecycle + passphrase change + DEK unlock, otpauth parser incl. HOTP
 counter validation, models/format, backup round-trip/tamper incl. HOTP, Ente export
 fixtures from libsodium/PyNaCl, text import/export + type-aware merge, QR decode of
 generated QR images, search/folder filtering, issuer badges, biometric blob codec, OTP
-field detection + account ranking).
+field detection + account ranking, Keystore backing labels).
 
 Note: the manifest also registers `AutofillAuthActivity`, `AuthxAutofillService`
 (`BIND_AUTOFILL_SERVICE`) and `AuthxTileService` (`BIND_QUICK_SETTINGS_TILE`); these add no

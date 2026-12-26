@@ -101,6 +101,9 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
         private set
     var biometricEnrolled by mutableStateOf(biometric.isEnrolled())
         private set
+    /** KeyInfo-reported backing of the biometric-unlock Keystore key (null when no key). */
+    var keystoreSecurity by mutableStateOf(if (biometric.isEnrolled()) biometric.keySecurity() else null)
+        private set
 
     /** True when the unlock screen should offer (and auto-launch) biometric unlock. */
     val biometricOffer: Boolean get() = biometricEnrolled && biometricAvailable
@@ -223,6 +226,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
         autoTimeOff = isAutoTimeOff()
         biometricAvailable = biometric.supported()
         biometricEnrolled = biometric.isEnrolled()
+        keystoreSecurity = if (biometricEnrolled) biometric.keySecurity() else null
     }
 
     private fun isAutoTimeOff(): Boolean = try {
@@ -258,6 +262,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
             dekCopy.fill(0)
             if (ok) {
                 biometricEnrolled = true
+                keystoreSecurity = biometric.keySecurity()
                 notice = "Biometric unlock enabled"
             } else if (message != null) {
                 transferError = message
@@ -271,6 +276,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
         transferError = null
         biometric.invalidate()
         biometricEnrolled = false
+        keystoreSecurity = null
         notice = "Biometric unlock turned off"
     }
 
@@ -310,6 +316,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
                 // The unwrapped key didn't decrypt this vault: drop the stale biometric binding.
                 biometric.invalidate()
                 biometricEnrolled = false
+                keystoreSecurity = null
                 authError = "Biometric unlock no longer matches this vault — use your passphrase"
             }
         }

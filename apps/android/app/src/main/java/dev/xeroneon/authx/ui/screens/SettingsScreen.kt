@@ -36,6 +36,7 @@ import dev.xeroneon.authx.AuthXController
 import dev.xeroneon.authx.BuildConfig
 import dev.xeroneon.authx.ImportStage
 import dev.xeroneon.authx.core.ImportKind
+import dev.xeroneon.authx.core.KeystoreProtection
 import dev.xeroneon.authx.ui.components.GlyphButton
 import dev.xeroneon.authx.ui.components.GlyphKind
 import dev.xeroneon.authx.ui.components.PasswordField
@@ -177,6 +178,10 @@ fun SettingsScreen(controller: AuthXController) {
                     }
                 },
                 enabled = controller.busyLabel == null && (controller.biometricAvailable || controller.biometricEnrolled),
+            )
+            InfoRow(
+                title = "Keystore key protection",
+                subtitle = KeystoreProtection.settingsSubtitle(controller.keystoreSecurity, controller.biometricEnrolled),
             )
             Text(
                 text = "Auto-lock after leaving the app",
@@ -472,6 +477,25 @@ private fun ActionRow(
     Surface(
         onClick = onClick,
         enabled = enabled,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(title: String, subtitle: String) {
+    Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth(),
