@@ -77,8 +77,10 @@ APK=apps/android/app/build/outputs/apk/release/app-release.apk
 ~/android-sdk/build-tools/36.0.0/apksigner verify --print-certs "$APK"
 sha256sum "$APK"
 ~/android-sdk/build-tools/36.0.0/aapt2 dump permissions "$APK"
-# expect: android.permission.CAMERA + androidx's self-scoped
-# dev.xeroneon.authx.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION — never INTERNET or storage.
+# expect: android.permission.CAMERA, android.permission.USE_BIOMETRIC,
+# android.permission.USE_FINGERPRINT (normal, from androidx.biometric) + androidx's
+# self-scoped dev.xeroneon.authx.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION — never INTERNET
+# or storage.
 ```
 
 ## 4. Release channel & publishing

@@ -94,20 +94,33 @@ object VaultCrypto {
         }
     }
 
-    /** Fresh random DEK + salt, DEK wrapped by the passphrase-derived KEK. */
-    internal fun newKeyMaterial(passphrase: String, iterations: Int): VaultKeyMaterial {
+    /** Fresh random salt; wrap an existing 256-bit DEK under a key derived from [passphrase]. */
+    internal fun wrapDek(passphrase: String, dek: ByteArray, iterations: Int): Pair<KdfParams, EncryptedBlob> {
+        require(passphrase.isNotEmpty()) { "passphrase must not be empty" }
+        require(dek.size == KEY_BYTES) { "DEK must be $KEY_BYTES bytes" }
         require(iterations in MIN_ITERATIONS..MAX_ITERATIONS) { "PBKDF2 iterations out of range" }
         val salt = randomBytes(SALT_BYTES)
         val kek = deriveKek(passphrase, salt, iterations)
-        val dek = randomBytes(KEY_BYTES)
         try {
             val wrapped = encrypt(kek, dek, KEY_AAD)
-            return VaultKeyMaterial(dek = dek, kdf = KdfParams(iterations = iterations, salt = b64(salt)), wrappedKey = wrapped)
-        } catch (e: Exception) {
-            dek.fill(0)
-            throw VaultCryptoException("Couldn't create vault key", e)
+            return KdfParams(iterations = iterations, salt = b64(salt)) to wrapped
         } finally {
             kek.fill(0)
+        }
+    }
+
+    /** Fresh random DEK + salt, DEK wrapped by the passphrase-derived KEK. */
+    internal fun newKeyMaterial(passphrase: String, iterations: Int): VaultKeyMaterial {
+        val dek = randomBytes(KEY_BYTES)
+        return try {
+            val (kdf, wrapped) = wrapDek(passphrase, dek, iterations)
+            VaultKeyMaterial(dek = dek, kdf = kdf, wrappedKey = wrapped)
+        } catch (e: IllegalArgumentException) {
+            dek.fill(0)
+            throw e
+        } catch (e: Exception) {
+            dek.fill(0)
+            throw if (e is VaultCryptoException) e else VaultCryptoException("Couldn't create vault key", e)
         }
     }
 

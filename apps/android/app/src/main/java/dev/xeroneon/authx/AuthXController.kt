@@ -5,9 +5,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.fragment.app.FragmentActivity
 import dev.xeroneon.authx.core.EnteBackup
 import dev.xeroneon.authx.core.EnteImportException
 import dev.xeroneon.authx.core.ImportDetector
@@ -23,6 +25,7 @@ import dev.xeroneon.authx.core.VaultManager
 import dev.xeroneon.authx.core.VaultPayload
 import dev.xeroneon.authx.core.accountFromParams
 import dev.xeroneon.authx.core.mergeAccounts
+import dev.xeroneon.authx.platform.BiometricVault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,6 +66,10 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
     private var clipboardJob: Job? = null
     private var externalFlowDepth = 0
     private var pendingImportText: String? = null
+    private val prefs = appContext.getSharedPreferences("authx_prefs", Context.MODE_PRIVATE)
+    private val biometric = BiometricVault(appContext)
+    private var appStopped = false
+    private var pendingLockJob: Job? = null
 
     var screen by mutableStateOf<AppScreen>(if (manager.exists()) AppScreen.Unlock else AppScreen.Setup)
         private set
@@ -84,6 +91,19 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
         private set
     var importStage by mutableStateOf<ImportStage>(ImportStage.Idle)
         private set
+
+    // Security settings / environment state
+    var lockDelaySeconds by mutableStateOf(prefs.getInt(KEY_LOCK_DELAY, 0))
+        private set
+    var autoTimeOff by mutableStateOf(isAutoTimeOff())
+        private set
+    var biometricAvailable by mutableStateOf(biometric.supported())
+        private set
+    var biometricEnrolled by mutableStateOf(biometric.isEnrolled())
+        private set
+
+    /** True when the unlock screen should offer (and auto-launch) biometric unlock. */
+    val biometricOffer: Boolean get() = biometricEnrolled && biometricAvailable
 
     val isUnlocked: Boolean get() = active != null
     val hasVault: Boolean get() = manager.exists()
@@ -140,12 +160,35 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
         importStage = ImportStage.Idle
         pendingImportText = null
         externalFlowDepth = 0
+        appStopped = false
+        pendingLockJob?.cancel()
+        pendingLockJob = null
         screen = if (manager.exists()) AppScreen.Unlock else AppScreen.Setup
     }
 
     /** Called from Activity.onStop: skips locking while a file picker we opened is in front. */
     fun lockIfAllowed() {
         if (externalFlowDepth == 0) lock()
+    }
+
+    /**
+     * Called from Activity.onStop. Locks immediately by default, or after the configured
+     * auto-lock delay (the vault stays unlocked in memory during the grace period).
+     */
+    fun onAppStopped() {
+        appStopped = true
+        if (externalFlowDepth > 0) return
+        val delaySeconds = lockDelaySeconds
+        if (delaySeconds <= 0) {
+            lockIfAllowed()
+            return
+        }
+        if (!isUnlocked) return
+        pendingLockJob?.cancel()
+        pendingLockJob = scope.launch {
+            delay(delaySeconds * 1000L)
+            if (appStopped) lockIfAllowed()
+        }
     }
 
     fun beginExternalFlow() {
@@ -156,9 +199,153 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
         externalFlowDepth = maxOf(0, externalFlowDepth - 1)
     }
 
-    /** Called from Activity.onResume: any file-picker flow has resolved (or was abandoned) by now. */
-    fun onResumed() {
+    /**
+     * Called from Activity.onResume: cancels a pending auto-lock timer, marks any file-picker
+     * flow as resolved (an abandoned picker can never disable auto-lock) and refreshes
+     * environment-dependent state (auto-time setting, biometric availability).
+     */
+    fun onAppResumed() {
+        appStopped = false
+        pendingLockJob?.cancel()
+        pendingLockJob = null
         externalFlowDepth = 0
+        refreshEnvironment()
+    }
+
+    private fun refreshEnvironment() {
+        autoTimeOff = isAutoTimeOff()
+        biometricAvailable = biometric.supported()
+        biometricEnrolled = biometric.isEnrolled()
+    }
+
+    private fun isAutoTimeOff(): Boolean = try {
+        Settings.Global.getInt(appContext.contentResolver, Settings.Global.AUTO_TIME, 1) == 0
+    } catch (_: Exception) {
+        false
+    }
+
+    // --- security: auto-lock delay, biometric unlock, passphrase change -------------------
+
+    fun setLockDelay(seconds: Int) {
+        val clamped = when {
+            seconds <= 0 -> 0
+            seconds <= 15 -> 15
+            else -> 60
+        }
+        lockDelaySeconds = clamped
+        prefs.edit().putInt(KEY_LOCK_DELAY, clamped).apply()
+    }
+
+    /** Wrap the in-memory DEK under a new Keystore key (runs the system auth prompt). */
+    fun enrollBiometric(activity: FragmentActivity) {
+        if (!isUnlocked || busyLabel != null) return
+        val current = active ?: return
+        notice = null
+        transferError = null
+        if (!biometricAvailable) {
+            transferError = "Biometric unlock isn't available on this device"
+            return
+        }
+        val dekCopy = current.dek.copyOf()
+        biometric.enroll(activity, dekCopy, current.vaultSalt) { ok, message ->
+            dekCopy.fill(0)
+            if (ok) {
+                biometricEnrolled = true
+                notice = "Biometric unlock enabled"
+            } else if (message != null) {
+                transferError = message
+            }
+        }
+    }
+
+    fun disableBiometric() {
+        if (!isUnlocked) return
+        notice = null
+        transferError = null
+        biometric.invalidate()
+        biometricEnrolled = false
+        notice = "Biometric unlock turned off"
+    }
+
+    /** Unlock screen: prompt and unlock with the Keystore-wrapped DEK. Call on the main thread. */
+    fun unlockBiometric(activity: FragmentActivity) {
+        if (busy || isUnlocked) return
+        authError = null
+        val salt = manager.currentKdfSalt()
+        biometric.unlock(
+            activity = activity,
+            vaultSalt = salt,
+            onSuccess = { dek -> unlockWithDek(dek) },
+            onError = { message, invalidated ->
+                if (invalidated) biometricEnrolled = false
+                if (message != null) authError = message
+            },
+        )
+    }
+
+    private fun unlockWithDek(dek: ByteArray) {
+        if (busy) {
+            dek.fill(0)
+            return
+        }
+        busy = true
+        authError = null
+        scope.launch {
+            val result = withContext(Dispatchers.Default) { runCatching { manager.unlockWithDek(dek) } }
+            busy = false
+            result.onSuccess { vault ->
+                active = vault
+                accounts = vault.payload.accounts
+                screen = AppScreen.VaultList
+                refreshEnvironment()
+            }.onFailure {
+                // The unwrapped key didn't decrypt this vault: drop the stale biometric binding.
+                biometric.invalidate()
+                biometricEnrolled = false
+                authError = "Biometric unlock no longer matches this vault — use your passphrase"
+            }
+        }
+    }
+
+    /**
+     * Verify [current] and re-wrap the DEK under [newPassphrase]. On success the vault stays
+     * unlocked under the new passphrase; biometric unlock is turned off (its blob is bound to
+     * the old salt) and the notice says so.
+     */
+    fun changePassphrase(
+        current: String,
+        new: String,
+        onError: (String) -> Unit,
+        onDone: () -> Unit,
+    ) {
+        if (!isUnlocked || busyLabel != null) return
+        notice = null
+        transferError = null
+        busyLabel = "Changing passphrase…"
+        scope.launch {
+            val result = withContext(Dispatchers.Default) {
+                runCatching { manager.changePassphrase(current, new) }
+            }
+            busyLabel = null
+            result.onSuccess { vault ->
+                active?.close()
+                active = vault
+                accounts = vault.payload.accounts
+                var text = "Passphrase changed"
+                if (biometricEnrolled) {
+                    biometric.invalidate()
+                    biometricEnrolled = false
+                    text += " · biometric unlock turned off — re-enable it in Settings"
+                }
+                notice = text
+                onDone()
+            }.onFailure { e ->
+                onError(
+                    if (e is VaultCryptoException) "Current passphrase is incorrect"
+                    else "Couldn't save the vault on this device",
+                )
+            }
+        }
     }
 
     // --- navigation ----------------------------------------------------------------------
@@ -219,7 +406,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
 
     // --- accounts ------------------------------------------------------------------------
 
-    fun addAccount(issuer: String, label: String, secret: String, algorithm: String, digits: Int, period: Int) {
+    fun addAccount(issuer: String, label: String, secret: String, algorithm: String, digits: Int, period: Int, folder: String = "") {
         if (!isUnlocked) return
         val account = VaultAccount(
             id = UUID.randomUUID().toString(),
@@ -229,6 +416,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
             algorithm = algorithm,
             digits = digits,
             period = period,
+            folder = folder.trim(),
             createdAt = System.currentTimeMillis(),
         )
         persist(accounts + account) { screen = AppScreen.VaultList }
@@ -240,7 +428,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
         persist(accounts + accountFromParams(params)) { screen = AppScreen.VaultList }
     }
 
-    fun updateAccount(id: String, issuer: String, label: String, secret: String, algorithm: String, digits: Int, period: Int) {
+    fun updateAccount(id: String, issuer: String, label: String, secret: String, algorithm: String, digits: Int, period: Int, folder: String = "") {
         if (!isUnlocked) return
         val existing = accounts.firstOrNull { it.id == id } ?: return
         val updated = existing.copy(
@@ -250,6 +438,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
             algorithm = algorithm,
             digits = digits,
             period = period,
+            folder = folder.trim(),
         )
         persist(accounts.map { if (it.id == id) updated else it }) { screen = AppScreen.VaultList }
     }
@@ -517,5 +706,6 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
     companion object {
         const val CLIPBOARD_CLEAR_MS = 30_000L
         const val MAX_IMPORT_BYTES = 5 * 1024 * 1024
+        private const val KEY_LOCK_DELAY = "lock_delay_seconds"
     }
 }

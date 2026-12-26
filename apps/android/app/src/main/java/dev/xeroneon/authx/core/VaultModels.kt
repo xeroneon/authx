@@ -46,6 +46,8 @@ data class VaultAccount(
     val algorithm: String = OtpAlgorithms.SHA1,
     val digits: Int = TotpEngine.DEFAULT_DIGITS,
     val period: Int = TotpEngine.DEFAULT_PERIOD.toInt(),
+    /** Optional folder/tag for grouping; empty means unfiled. */
+    val folder: String = "",
     val createdAt: Long = 0L,
 ) {
     /** Primary display line: issuer, else label, else a generic fallback. */

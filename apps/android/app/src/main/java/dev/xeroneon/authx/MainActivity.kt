@@ -2,14 +2,15 @@ package dev.xeroneon.authx
 
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import dev.xeroneon.authx.ui.AuthXApp
 import dev.xeroneon.authx.ui.theme.AuthXTheme
 
-class MainActivity : ComponentActivity() {
+/** Hosts the Compose UI. FragmentActivity is required by androidx BiometricPrompt. */
+class MainActivity : FragmentActivity() {
 
     private lateinit var controller: AuthXController
 
@@ -28,13 +29,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        controller.onResumed()
+        controller.onAppResumed()
     }
 
     override fun onStop() {
         super.onStop()
         // Auto-lock: leaving the app (home, recents, screen off) wipes the data key from memory,
-        // except for the brief moment our own SAF file picker is in front of us.
-        if (!isChangingConfigurations) controller.lockIfAllowed()
+        // immediately or after the configured grace period, except while our own SAF file
+        // picker is in front of us.
+        if (!isChangingConfigurations) controller.onAppStopped()
     }
 }

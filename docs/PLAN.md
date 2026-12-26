@@ -1,6 +1,6 @@
 # AuthX — Architecture & Plan
 
-**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25**
+**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25**
 **Date:** 2026-12-25
 **Working name:** AuthX (workspace `~/.t3/projects/authx`)
 
@@ -18,10 +18,10 @@ import/export — no backend, no network permission.
 |---|---|---|
 | D1 | Platform | **Fully native Android** — Kotlin + Jetpack Compose, Material 3, `dev.xeroneon.authx`, minSdk 26 / compile+target 36. No Capacitor, no WebView, no PWA. |
 | D2 | Architecture | **Local-only vault.** No server, no account, no sync service. The app ships **no INTERNET permission**; seeds can only leave via a user-initiated export file. |
-| D3 | Crypto at rest | Random 256-bit data key (DEK) encrypts the vault (AES-256-GCM, 128-bit tag, per-save random IV); the DEK is wrapped by a PBKDF2-HMAC-SHA256 passphrase key (210 000 iterations, 16-byte salt) in the vault envelope. Android Keystore + biometric unlock (`BiometricPrompt` with `CryptoObject`) wraps the same DEK in M3 — the passphrase stays the portable fallback. |
+| D3 | Crypto at rest | Random 256-bit data key (DEK) encrypts the vault (AES-256-GCM, 128-bit tag, per-save random IV); the DEK is wrapped by a PBKDF2-HMAC-SHA256 passphrase key (210 000 iterations, 16-byte salt) in the vault envelope. Since M3 the same DEK can **also** be wrapped by an Android Keystore AES-256-GCM key that requires user authentication per use (BiometricPrompt `CryptoObject`; biometrics and, on API 30+, device credential) — stored in `filesDir/vault/biometric.json`, bound to the vault's KDF salt. The passphrase remains the portable fallback; changing the passphrase re-wraps the DEK with a new salt and turns biometric unlock off (re-enable in Settings). |
 | D4 | Import / export | QR scan from camera (CameraX + ZXing core), `otpauth://` paste, **Ente Auth import** (encrypted export v1 via Argon2id + libsodium secretstream, or plain-text/HTML `otpauth://` export), and AuthX's own backup file. Export: encrypted backup JSON (own backup passphrase, preferred) + plain `otpauth://` list behind an explicit warning. `otpauth://hotp` links are rejected with a clear message for now (HOTP counter management is deferred). |
 | D5 | Open source & distribution | AGPL-3.0 from day 1: Forgejo `xeroneon/authx` + public GitHub mirror. Signed APKs published to public Forgejo `xeroneon/authx-releases`, Obtainium-compatible (tag `android-v<semver>`, asset `authx-native-v<semver>.apk`, versionCode `major*10000+minor*100+patch`). Release builds are R8-minified (`isMinifyEnabled`/`isShrinkResources`; keep rules in `app/proguard-rules.pro`). |
-| D6 | Third-party code | No Google/Play services, no Firebase, no analytics, no network stack (no OkHttp in the app). Only standard AndroidX + Compose + CameraX (preview/analysis) + ZXing core (QR decode) + BouncyCastle (Argon2id only, for Ente exports). |
+| D6 | Third-party code | No Google/Play services, no Firebase, no analytics, no network stack (no OkHttp in the app). Only standard AndroidX + Compose + androidx.biometric/fragment (BiometricPrompt) + CameraX (preview/analysis) + ZXing core (QR decode) + BouncyCastle (Argon2id only, for Ente exports). |
 
 ### Build status
 
@@ -108,17 +108,78 @@ import/export — no backend, no network permission.
     `1b87430604b07d24f588a4fbeed2a15eb9de92553ed99cb939e82ea12152978c`, commit `b7d4b6a`,
     release id 152 on `xeroneon/authx-releases`, verified anonymously; upgrades v0.1.0 in
     place).
-- **Next: M3 — daily-driver polish** (Keystore-wrapped DEK + biometric unlock, issuer icons,
-  search/folders, clock-skew warning, passphrase change).
+- **M3 — shipped 2026-12-25.** Daily-driver polish: biometric unlock, passphrase change,
+  auto-lock delay, search + folders, issuer badges, auto-time warning.
+  - **Biometric unlock** (`core/BiometricBlob.kt`, `platform/BiometricVault.kt`,
+    `VaultManager.unlockWithDek`): the vault DEK is encrypted with an AES-256-GCM key in
+    AndroidKeyStore (alias `authx.vault.v1`, `setUserAuthenticationRequired(true)`,
+    per-use auth via `setUserAuthenticationParameters(0, BIOMETRIC_STRONG or
+    DEVICE_CREDENTIAL)` on API 30+, `setUserAuthenticationValidityDurationSeconds(-1)` +
+    `BIOMETRIC_STRONG` prompt on API 28–29; option unavailable on API 26–27),
+    `setInvalidatedByBiometricEnrollment(true)`. Wrapped blob
+    `filesDir/vault/biometric.json` = `{version:1, salt, iv, ciphertext}` (12-byte IV,
+    48-byte ct = 32-byte DEK + 16-byte tag), salt must equal the vault envelope's KDF
+    salt; salt mismatch / missing key / invalidated key / failed decrypt discards the blob +
+    keystore key and falls back to the passphrase. `MainActivity` now extends
+    `FragmentActivity` (required by androidx BiometricPrompt). Unlock screen auto-launches the
+    prompt when enrolled, also offers an "Unlock with biometrics" button + passphrase
+    fallback; Settings has a "Biometric unlock" On/Off row (enrolling prompts once to wrap
+    the DEK).
+  - **Passphrase change** (`VaultManager.changePassphrase`, `VaultCrypto.wrapDek`): Settings →
+    Change passphrase dialog (current + new ≥ 8 + confirm, inline retry errors). Verifies the
+    current passphrase by unwrapping the DEK, derives a new salt + KEK, re-wraps the same DEK,
+    re-encrypts and atomically replaces the vault; wrong current → "Current passphrase is
+    incorrect" and the file is untouched. On success biometric unlock is turned off (blob is
+    salt-bound) with a notice telling the user to re-enable it.
+  - **Auto-lock delay** (Settings pill: Immediately / 15 s / 1 min, default Immediately;
+    prefs `authx_prefs` key `lock_delay_seconds`): `onAppStopped()` schedules the lock timer
+    (vault stays unlocked in memory during the grace period), `onAppResumed()` cancels it,
+    SAF picker suppression and `onResumed` reset unchanged.
+  - **Search + folders**: `VaultAccount.folder: String = ""` (optional; legacy payloads
+    without the field decode fine), "Folder (optional)" field in the account form, card
+    subtitle shows `label · folder`, `core/AccountQuery.kt` (`filterAccounts` matches
+    issuer/label/folder case-insensitively; `foldersOf` sorted distinct folders), vault list
+    search field + folder chips (All / folders) + "No matches" state with Clear.
+  - **Issuer badges** (`core/IssuerBadges.kt`, `ui/theme/IssuerPalette.kt`,
+    `IssuerBadgeTile`): deterministic 1–2 char monogram + palette index (20 curated
+    keyword→color rules for common services, stable hash fallback, 20-color palette with
+    luminance-based ink). Bundled, no network, no brand assets.
+  - **Auto-time warning**: when `Settings.Global.AUTO_TIME == 0` the vault list shows
+    "Automatic date & time is off — codes may be wrong if this device's clock drifts."
+    (refreshed on `onAppResumed`).
+  - Deps: `androidx.fragment:fragment:1.8.4`, `androidx.biometric:biometric:1.1.0`. aapt2
+    permissions now: CAMERA, USE_BIOMETRIC, USE_FINGERPRINT (normal, library manifests) +
+    self-scoped DYNAMIC_RECEIVER — still no INTERNET. R8 release APK 3,570,283 B.
+  - JVM tests: **112 total** (+31: `AccountQueryTest` 8, `IssuerBadgesTest` 10,
+    `BiometricBlobCodecTest` 7, `VaultManagerSecurityTest` 6; `ImportsTest` updated for the
+    new `folder` field).
+  - Emulator E2E (Android 14 release APK, over v0.2.0 with device PIN `1234` set via
+    `locksettings set-pin`; system credential dialog driven with `input text` + ENTER):
+    in-place upgrade kept vault/accounts; badges "AC/GI/TE" + search field shown; search
+    "git" filtered to GitHub; folder "Work" added to GitHub → subtitle `octocat · Work`,
+    chips All/Work, chip Work filtered, searching "work" matched; AUTO_TIME=0 warning shown
+    after resume and gone when restored; passphrase change wrong-current → inline error,
+    correct → "Passphrase changed", old passphrase rejected, new accepted; biometric enroll
+    via device-credential prompt → "Biometric unlock enabled", blob on disk verified (v1,
+    salt == envelope salt, iv 12 B, ct 48 B, mode 600); lock → auto prompt → PIN → unlocked
+    without passphrase; prompt cancelled → manual "Unlock with biometrics" button works;
+    vault salt tampered while locked → relaunch showed "Vault changed — use your passphrase,
+    then re-enable biometric unlock" and blob deleted, re-enroll succeeded; passphrase change
+    with biometric on → notice "…· biometric unlock turned off — re-enable it in Settings",
+    blob deleted, row Off; auto-lock 15 s → returned after 4 s stayed unlocked, relaunch
+    after 18 s locked; set Immediately → pref 0, HOME + relaunch locked at once; final state
+    passphrase `testpass123`, biometric off, 3 accounts (GitHub folder Work).
+    Not exercised: real fingerprint/face sensor UI on a physical phone (same CryptoObject
+    code path was driven through the device-credential prompt); API 26–29 behavior (their
+    prompt combos are coded but untested on those OS versions).
+- **Next: M4 — optional native integrations** (AutofillService, Quick Settings tile, SAF
+  backup location); any cloud sync remains a new product decision.
 
 ### Milestone ladder
 
 - **M1 — encrypted vault + codes.** DONE 2026-12-25 (see above).
 - **M2 — QR scan + Ente import + backup.** DONE 2026-12-25 (see above).
-- **M3 — daily-driver polish.** Android Keystore-wrapped DEK + biometric unlock
-  (`BiometricPrompt` with `CryptoObject`), lock-on-background setting/timer, issuer icons
-  (bundled set, no network fetch), search + folders/tags, sort, clock-skew warning,
-  passphrase change. (`FLAG_SECURE` and clipboard auto-clear already shipped in M1.)
+- **M3 — daily-driver polish.** DONE 2026-12-25 (see above).
 - **M4 — optional native integrations.** Android `AutofillService` for TOTP autofill into
   other apps + Quick Settings tile; user-chosen encrypted backup file location (SAF/SAF
   document). Any cloud sync is a **new** decision (would add a network permission).
@@ -130,8 +191,9 @@ import/export — no backend, no network permission.
   secret/code/URI; the vault file on disk is ciphertext only.
 - **No INTERNET permission** unless a milestone explicitly adds a transport — and that is a
   product decision, not an implementation detail. The app must stay fully functional offline
-  and with airplane mode on. Since M2 the **only** runtime permission is `CAMERA` (QR scanner
-  only); never add storage permissions (use SAF).
+  and with airplane mode on. Since M3 the permissions are `CAMERA` (QR scanner), normal
+  library perms `USE_BIOMETRIC`/`USE_FINGERPRINT` (BiometricPrompt) + androidx's self-scoped
+  receiver permission; never add INTERNET or storage permissions (use SAF).
 - **`core/` has no `android.*` imports** and is unit-tested on the JVM. Crypto (incl. pure
   Kotlin ChaCha20/secretstream, Argon2 via BouncyCastle), Base32, `otpauth://` parsing,
   import/export formats, formatting, models, QR decode (ZXing core) and the vault file

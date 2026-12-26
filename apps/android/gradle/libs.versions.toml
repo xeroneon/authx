@@ -8,6 +8,8 @@ lifecycle = "2.8.7"
 coroutines = "1.9.0"
 serialization = "1.7.3"
 securityCrypto = "1.1.0-alpha06"
+fragment = "1.8.4"
+biometric = "1.1.0"
 camera = "1.4.2"
 zxing = "3.5.3"
 bouncycastle = "1.78.1"
@@ -24,6 +26,8 @@ lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-com
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
+fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
+biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 camera-core = { module = "androidx.camera:camera-core", version.ref = "camera" }
 camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camera" }
 camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camera" }

@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Hand-drawn line glyphs on a 24-unit grid (material-icons-core has too few icons). */
-enum class GlyphKind { Plus, Lock, Back, Eye, EyeOff, Pencil, Trash, Check, More, Scan }
+enum class GlyphKind { Plus, Lock, Back, Eye, EyeOff, Pencil, Trash, Check, More, Scan, Search, Fingerprint }
 
 @Composable
 fun Glyph(
@@ -137,6 +137,43 @@ fun Glyph(
                 line(9f, 20f, 4f, 20f)
                 line(4f, 20f, 4f, 15f)
                 line(7f, 12f, 17f, 12f)
+            }
+
+            GlyphKind.Search -> {
+                drawCircle(tint, radius = w * 5.5f / 24f, center = p(10.5f, 10.5f), style = stroke)
+                line(15f, 15f, 20f, 20f)
+            }
+
+            GlyphKind.Fingerprint -> {
+                // Concentric ridge arcs (open at the bottom) + a short base stroke.
+                drawArc(
+                    color = tint,
+                    startAngle = 155f,
+                    sweepAngle = 230f,
+                    useCenter = false,
+                    topLeft = p(4f, 3f),
+                    size = Size(w * 16f / 24f, w * 17f / 24f),
+                    style = stroke,
+                )
+                drawArc(
+                    color = tint,
+                    startAngle = 155f,
+                    sweepAngle = 230f,
+                    useCenter = false,
+                    topLeft = p(7f, 6f),
+                    size = Size(w * 10f / 24f, w * 11f / 24f),
+                    style = stroke,
+                )
+                drawArc(
+                    color = tint,
+                    startAngle = 165f,
+                    sweepAngle = 210f,
+                    useCenter = false,
+                    topLeft = p(10f, 9f),
+                    size = Size(w * 4f / 24f, w * 5f / 24f),
+                    style = stroke,
+                )
+                line(12f, 14f, 12f, 20f)
             }
         }
     }

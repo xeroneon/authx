@@ -172,6 +172,6 @@ class ImportsTest {
     fun accountFromParamsMapsEveryField() {
         val params = OtpAuthParams("totp", "ACME", "jane", secret, OtpAlgorithms.SHA512, 8, 60)
         val account = accountFromParams(params, nowMillis = 42, id = "fixed-id")
-        assertEquals(VaultAccount("fixed-id", "ACME", "jane", secret, OtpAlgorithms.SHA512, 8, 60, 42L), account)
+        assertEquals(VaultAccount("fixed-id", "ACME", "jane", secret, OtpAlgorithms.SHA512, 8, 60, createdAt = 42L), account)
     }
 }

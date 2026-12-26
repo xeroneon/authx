@@ -1,12 +1,14 @@
 package dev.xeroneon.authx.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,14 +23,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.xeroneon.authx.core.IssuerBadge
+import dev.xeroneon.authx.ui.theme.IssuerPalette
 
 /** Ring + keyhole brand mark drawn with Canvas (no icon pack dependency). */
 @Composable
@@ -82,6 +89,30 @@ fun PasswordField(
             )
         },
     )
+}
+
+/** Round monogram tile for an account: bundled palette color + initials, no network. */
+@Composable
+fun IssuerBadgeTile(
+    badge: IssuerBadge,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(size * 0.30f))
+            .background(IssuerPalette.color(badge.colorIndex)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = badge.initials,
+            color = IssuerPalette.ink(badge.colorIndex),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+    }
 }
 
 /** Row of pill-shaped single-choice options (used for form/algorithm/digits/period choices). */

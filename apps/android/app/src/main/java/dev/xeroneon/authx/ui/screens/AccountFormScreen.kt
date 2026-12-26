@@ -55,6 +55,7 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
     var mode by remember { mutableStateOf(FormMode.Manual) }
     var issuer by remember(account?.id) { mutableStateOf(account?.issuer ?: "") }
     var label by remember(account?.id) { mutableStateOf(account?.label ?: "") }
+    var folder by remember(account?.id) { mutableStateOf(account?.folder ?: "") }
     var secret by remember(account?.id) { mutableStateOf(account?.secret ?: "") }
     var algorithm by remember(account?.id) { mutableStateOf(OtpAlgorithms.normalize(account?.algorithm) ?: OtpAlgorithms.SHA1) }
     var digits by remember(account?.id) { mutableStateOf(account?.digits ?: 6) }
@@ -80,9 +81,9 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
         }
         formError = null
         if (editing && account != null) {
-            controller.updateAccount(account.id, issuer, label, normalized, algorithm, digits, period)
+            controller.updateAccount(account.id, issuer, label, normalized, algorithm, digits, period, folder)
         } else {
-            controller.addAccount(issuer, label, normalized, algorithm, digits, period)
+            controller.addAccount(issuer, label, normalized, algorithm, digits, period, folder)
         }
     }
 
@@ -172,6 +173,15 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                     value = label,
                     onValueChange = { label = it; formError = null; controller.clearSaveError() },
                     label = { Text("Account / label (optional)") },
+                    singleLine = true,
+                    enabled = !controller.busy,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                )
+                OutlinedTextField(
+                    value = folder,
+                    onValueChange = { folder = it; formError = null; controller.clearSaveError() },
+                    label = { Text("Folder (optional)") },
                     singleLine = true,
                     enabled = !controller.busy,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),

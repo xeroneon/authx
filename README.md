@@ -23,12 +23,15 @@ docs/            PLAN.md (source of truth), build-apk.md
 
 ## Status
 
-M1 + M2 shipped:
+M1–M3 shipped:
 - **Vault & codes:** passphrase setup/unlock, local AES-256-GCM vault, live TOTP codes with
   countdown, tap-to-copy (auto-clearing clipboard), add manual / `otpauth://` link / QR scan,
-  edit/delete, auto-lock on background, screenshot blocking.
+  edit/delete, screenshot blocking. Optional **biometric unlock** (Android Keystore-wrapped
+  key via BiometricPrompt, passphrase always available), configurable **auto-lock** after
+  leaving the app, **change passphrase**, **search** and **folders**, bundled monogram issuer
+  badges, and an automatic-date-&-time warning.
 - **Import/export:** QR scanner (CameraX + ZXing), import Ente Auth encrypted exports
   (Argon2id + secretstream) and plain-text/HTML exports, encrypted AuthX backup (own backup
   passphrase), plain-text export behind a warning, restore with duplicate skipping.
 
-M3 (biometric unlock, issuer icons, search/folders, …) is next — see [docs/PLAN.md](docs/PLAN.md).
+M4 (optional: AutofillService, Quick Settings tile) is next — see [docs/PLAN.md](docs/PLAN.md).
