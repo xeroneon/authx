@@ -1,11 +1,11 @@
-# apps/android — native AuthX client (M3)
+# apps/android — native AuthX client (M4)
 
 Kotlin + Jetpack Compose app for AuthX (`dev.xeroneon.authx`). Fully native — no WebView, no
 Capacitor, no network permission (CAMERA + normal USE_BIOMETRIC/USE_FINGERPRINT only). See
 [docs/PLAN.md](../../docs/PLAN.md) for the milestone plan and
 [docs/build-apk.md](../../docs/build-apk.md) for builds and signed releases.
 
-## What exists (M1 + M2 + M3)
+## What exists (M1–M4)
 
 - **Encrypted vault** at `filesDir/vault/authx.vault`: AES-256-GCM payload encrypted with a
   random 256-bit data key (DEK), DEK wrapped by a PBKDF2-HMAC-SHA256 passphrase key
@@ -38,6 +38,18 @@ Capacitor, no network permission (CAMERA + normal USE_BIOMETRIC/USE_FINGERPRINT 
   (immediately or after the configured grace period; suppressed only while our SAF file
   picker is in front), `allowBackup="false"`, permissions: `CAMERA` (QR) +
   `USE_BIOMETRIC`/`USE_FINGERPRINT` (normal, BiometricPrompt) — no INTERNET, no storage.
+- **AutofillService** (`autofill/`): offers TOTP codes for OTP fields in other apps — one
+  dataset per account (ranked by the requesting app's label via a launcher `<queries>`
+  declaration) when the vault is unlocked in the running app, or an "Unlock AuthX" dataset
+  that opens `AutofillAuthActivity` (passphrase / biometric) and returns datasets without
+  keeping the vault open. Never saves credentials; `core/OtpFieldMatcher.kt` holds the
+  field/ranking heuristics.
+- **Quick Settings tile** (`tile/AuthxTileService.kt`): while unlocked shows the first
+  account's live code (`<code> · <title>`) and copies it on tap (30 s clipboard auto-clear
+  shared via `platform/ClipboardSupport.kt`); when locked shows "Locked — tap to open" and
+  launches the app.
+- **Process-wide session** (`platform/VaultSession.kt`): unlocked account snapshot shared
+  with the tile/autofill; cleared on lock and at controller creation.
 - **Back navigation** (system back) on forms, settings and scanner.
 
 ## Layout
@@ -47,6 +59,13 @@ app/src/main/java/dev/xeroneon/authx/
   MainActivity.kt          FragmentActivity entry; FLAG_SECURE; onStop -> onAppStopped; onResume -> onAppResumed
   AuthXController.kt       state machine: screens, vault ops, backup/import, biometric, passphrase, auto-lock timer
   platform/BiometricVault.kt  Android Keystore key + BiometricPrompt CryptoObject wrap/unwrap
+  platform/VaultSession.kt    process-wide unlocked account snapshot for tile/autofill
+  platform/ClipboardSupport.kt  copy code + clear clipboard after 30 s
+  autofill/AuthxAutofillService.kt  AutofillService for OTP fields
+  autofill/AutofillResponses.kt     dataset/FillResponse builder, app label lookup
+  autofill/AutofillAuthActivity.kt  unlock-for-autofill activity (passphrase/biometric)
+  tile/AuthxTileService.kt    Quick Settings tile (live code / copy / open app)
+  core/OtpFieldMatcher.kt  OTP field heuristics + account ranking
   core/TotpEngine.kt       pure Kotlin HOTP/TOTP + Base32
   core/VaultCrypto.kt      envelope JSON + PBKDF2 + AES-256-GCM wrap/encrypt helpers
   core/VaultModels.kt      VaultAccount / VaultPayload, display + sort helpers
@@ -78,8 +97,12 @@ flock /tmp/orb-gradle.lock ./gradlew --no-daemon :app:assembleDebug
 # release is R8-minified (app/proguard-rules.pro) — see docs/build-apk.md
 ```
 
-JVM tests: 112 (RFC 4226/6238 vectors, vault crypto round-trip + tamper detection, vault file
+JVM tests: 121 (RFC 4226/6238 vectors, vault crypto round-trip + tamper detection, vault file
 lifecycle + passphrase change + DEK unlock, otpauth parser, models/format, backup
 round-trip/tamper, Ente export fixtures from libsodium/PyNaCl, text import/export + merge,
 QR decode of generated QR images, search/folder filtering, issuer badges, biometric blob
-codec).
+codec, OTP field detection + account ranking).
+
+Note: the manifest also registers `AutofillAuthActivity`, `AuthxAutofillService`
+(`BIND_AUTOFILL_SERVICE`) and `AuthxTileService` (`BIND_QUICK_SETTINGS_TILE`); these add no
+`uses-permission` entries.

@@ -1,7 +1,5 @@
 package dev.xeroneon.authx
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -26,6 +24,8 @@ import dev.xeroneon.authx.core.VaultPayload
 import dev.xeroneon.authx.core.accountFromParams
 import dev.xeroneon.authx.core.mergeAccounts
 import dev.xeroneon.authx.platform.BiometricVault
+import dev.xeroneon.authx.platform.ClipboardSupport
+import dev.xeroneon.authx.platform.VaultSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,7 +63,6 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
     private val appContext = context.applicationContext
     private val manager = VaultManager(File(appContext.filesDir, "vault/authx.vault"))
     private var active: UnlockedVault? = null
-    private var clipboardJob: Job? = null
     private var externalFlowDepth = 0
     private var pendingImportText: String? = null
     private val prefs = appContext.getSharedPreferences("authx_prefs", Context.MODE_PRIVATE)
@@ -108,6 +107,12 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
     val isUnlocked: Boolean get() = active != null
     val hasVault: Boolean get() = manager.exists()
 
+    init {
+        // A newly created controller always starts locked; drop any stale unlocked snapshot
+        // (Quick Settings tile / autofill session) left from a previous controller instance.
+        VaultSession.clear()
+    }
+
     // --- vault lifecycle -----------------------------------------------------------------
 
     fun createVault(passphrase: String) {
@@ -120,6 +125,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
             result.onSuccess { vault ->
                 active = vault
                 accounts = vault.payload.accounts
+                VaultSession.update(vault.payload.accounts)
                 screen = AppScreen.VaultList
             }.onFailure {
                 authError = "Couldn't create the vault on this device"
@@ -137,6 +143,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
             result.onSuccess { vault ->
                 active = vault
                 accounts = vault.payload.accounts
+                VaultSession.update(vault.payload.accounts)
                 screen = AppScreen.VaultList
             }.onFailure {
                 authError = "Wrong passphrase or damaged vault"
@@ -146,8 +153,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
 
     /** Forget the data key, drop the payload and go back to the lock screen. */
     fun lock() {
-        clipboardJob?.cancel()
-        clipboardJob = null
+        VaultSession.clear()
         active?.close()
         active = null
         accounts = emptyList()
@@ -296,6 +302,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
             result.onSuccess { vault ->
                 active = vault
                 accounts = vault.payload.accounts
+                VaultSession.update(vault.payload.accounts)
                 screen = AppScreen.VaultList
                 refreshEnvironment()
             }.onFailure {
@@ -331,6 +338,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
                 active?.close()
                 active = vault
                 accounts = vault.payload.accounts
+                VaultSession.update(vault.payload.accounts)
                 var text = "Passphrase changed"
                 if (biometricEnrolled) {
                     biometric.invalidate()
@@ -459,6 +467,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
                 active?.close()
                 active = updated
                 accounts = updated.payload.accounts
+                VaultSession.update(updated.payload.accounts)
                 onSaved()
             }.onFailure {
                 saveError = "Couldn't save the vault on this device"
@@ -640,6 +649,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
                 active?.close()
                 active = updated
                 accounts = updated.payload.accounts
+                VaultSession.update(updated.payload.accounts)
                 val text = StringBuilder(
                     "Imported ${merged.imported} account${if (merged.imported != 1) "s" else ""}",
                 )
@@ -680,31 +690,12 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
 
     // --- clipboard -----------------------------------------------------------------------
 
-    /** Copy a code and clear the clipboard again after 30s if it still holds that code. */
+    /** Copy a code; the shared helper clears the clipboard again after 30s if it still holds it. */
     fun copyCode(code: String) {
-        val clipboard = appContext.getSystemService(ClipboardManager::class.java) ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("AuthX code", code))
-        clipboardJob?.cancel()
-        clipboardJob = scope.launch {
-            delay(CLIPBOARD_CLEAR_MS)
-            val current = try {
-                clipboard.primaryClip?.takeIf { it.itemCount > 0 }
-                    ?.getItemAt(0)?.coerceToText(appContext)?.toString()
-            } catch (_: Exception) {
-                null
-            }
-            if (current == code) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    clipboard.clearPrimaryClip()
-                } else {
-                    clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
-                }
-            }
-        }
+        ClipboardSupport.copyCode(appContext, code)
     }
 
     companion object {
-        const val CLIPBOARD_CLEAR_MS = 30_000L
         const val MAX_IMPORT_BYTES = 5 * 1024 * 1024
         private const val KEY_LOCK_DELAY = "lock_delay_seconds"
     }

@@ -33,5 +33,10 @@ M1–M3 shipped:
 - **Import/export:** QR scanner (CameraX + ZXing), import Ente Auth encrypted exports
   (Argon2id + secretstream) and plain-text/HTML exports, encrypted AuthX backup (own backup
   passphrase), plain-text export behind a warning, restore with duplicate skipping.
+- **Native integrations (M4):** **AutofillService** for one-time-code fields (offers account
+  codes when the vault is unlocked, or an "Unlock AuthX" passphrase/biometric step when
+  locked; accounts matching the requesting app appear first) and a **Quick Settings tile**
+  showing the first account's live code when unlocked (tap to copy) or "Locked — tap to
+  open".
 
-M4 (optional: AutofillService, Quick Settings tile) is next — see [docs/PLAN.md](docs/PLAN.md).
+Backlog (HOTP accounts, Wear OS, iOS) — see [docs/PLAN.md](docs/PLAN.md).

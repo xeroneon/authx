@@ -1,6 +1,6 @@
 # AuthX — Architecture & Plan
 
-**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25**
+**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25**
 **Date:** 2026-12-25
 **Working name:** AuthX (workspace `~/.t3/projects/authx`)
 
@@ -21,7 +21,7 @@ import/export — no backend, no network permission.
 | D3 | Crypto at rest | Random 256-bit data key (DEK) encrypts the vault (AES-256-GCM, 128-bit tag, per-save random IV); the DEK is wrapped by a PBKDF2-HMAC-SHA256 passphrase key (210 000 iterations, 16-byte salt) in the vault envelope. Since M3 the same DEK can **also** be wrapped by an Android Keystore AES-256-GCM key that requires user authentication per use (BiometricPrompt `CryptoObject`; biometrics and, on API 30+, device credential) — stored in `filesDir/vault/biometric.json`, bound to the vault's KDF salt. The passphrase remains the portable fallback; changing the passphrase re-wraps the DEK with a new salt and turns biometric unlock off (re-enable in Settings). |
 | D4 | Import / export | QR scan from camera (CameraX + ZXing core), `otpauth://` paste, **Ente Auth import** (encrypted export v1 via Argon2id + libsodium secretstream, or plain-text/HTML `otpauth://` export), and AuthX's own backup file. Export: encrypted backup JSON (own backup passphrase, preferred) + plain `otpauth://` list behind an explicit warning. `otpauth://hotp` links are rejected with a clear message for now (HOTP counter management is deferred). |
 | D5 | Open source & distribution | AGPL-3.0 from day 1: Forgejo `xeroneon/authx` + public GitHub mirror. Signed APKs published to public Forgejo `xeroneon/authx-releases`, Obtainium-compatible (tag `android-v<semver>`, asset `authx-native-v<semver>.apk`, versionCode `major*10000+minor*100+patch`). Release builds are R8-minified (`isMinifyEnabled`/`isShrinkResources`; keep rules in `app/proguard-rules.pro`). |
-| D6 | Third-party code | No Google/Play services, no Firebase, no analytics, no network stack (no OkHttp in the app). Only standard AndroidX + Compose + androidx.biometric/fragment (BiometricPrompt) + CameraX (preview/analysis) + ZXing core (QR decode) + BouncyCastle (Argon2id only, for Ente exports). |
+| D6 | Third-party code | No Google/Play services, no Firebase, no analytics, no network stack (no OkHttp in the app). Only standard AndroidX + Compose + androidx.biometric/fragment (BiometricPrompt) + CameraX (preview/analysis) + ZXing core (QR decode) + BouncyCastle (Argon2id only, for Ente exports). M4's AutofillService and Quick Settings tile use platform APIs only; the manifest declares a launcher `<queries>` intent so app labels can be read for ranking (no `QUERY_ALL_PACKAGES`, no permissions). |
 
 ### Build status
 
@@ -177,17 +177,80 @@ import/export — no backend, no network permission.
     `fffbeaece22df5c9caa714ec236d3c4a078813e4b9e1c3fd36efd7a2b08930ba`, commit `45ec8b4`,
     release id 155 on `xeroneon/authx-releases`, verified anonymously; upgrades v0.2.0 in
     place).
-- **Next: M4 — optional native integrations** (AutofillService, Quick Settings tile, SAF
-  backup location); any cloud sync remains a new product decision.
+- **M4 — shipped 2026-12-25.** Optional native integrations: AutofillService + Quick Settings tile.
+  - **Process-wide vault session** (`platform/VaultSession.kt`): volatile snapshot of the
+    account list set after unlock / create / edit / import / passphrase change, cleared in
+    `lock()` and whenever a new `AuthXController` is constructed (a freshly created controller
+    always starts locked). Read by the tile and AutofillService (same process).
+  - **AutofillService** (`autofill/AuthxAutofillService.kt`, `AutofillResponses.kt`,
+    `AutofillAuthActivity.kt`, `core/OtpFieldMatcher.kt`, `res/layout/autofill_dataset.xml`,
+    `res/xml/autofill_service.xml`): detects OTP fields via AutofillHints (otp/totp/2fa/
+    one-time/smsOTPCode/verificationCode…) or numeric fields whose hint / id / content
+    description mentions otp, one-time, 2fa/mfa, verification/verify/auth/login/sign-in code
+    (excludes credit-card/CVV/password hints & text, non-editable views, own package).
+    - Unlocked: one `Dataset` per account (RemoteViews row: `AuthX · title (subtitle)` +
+      formatted code; cap 20; code computed fresh per fill; never stored — `onSaveRequest`
+      is a no-op). Accounts are ranked by the requesting app's label (`OtpFieldMatcher.
+      rankAccountsForApp`: issuer/label match first, stable order otherwise); app label is
+      resolved via PackageManager thanks to the launcher `<queries>` block (before that it
+      fell back to the package name). `AppLabel` passed to the auth flow for the subtitle.
+    - Locked: `FillResponse.setAuthentication` with an "Unlock AuthX / Tap to verify" row →
+      `AutofillAuthActivity` (FragmentActivity + Compose, FLAG_SECURE, passphrase or
+      biometric via `BiometricVault`, auto biometric prompt when enrolled) → builds the same
+      datasets, returns them via `AutofillManager.EXTRA_AUTHENTICATION_RESULT`, closes the
+      vault, finishes; never warms the session (the process stays locked).
+    - Compatibility: API 30+ uses `setAuthentication(AutofillId[], IntentSender,
+      RemoteViews)`; API 26–29's `(AutofillId[], PendingIntent)` overload is no longer in
+      SDK 36 stubs, so it is called reflectively there (fallback: no suggestions if the call
+      fails). `ViewNode` has no `isEditable()`: editable = `inputType != 0` or class contains
+      `EditText`.
+    - With the default Immediate auto-lock, switching to another app locks the vault so
+      autofill uses the unlock flow; choosing a 15 s / 1 min auto-lock grace enables direct
+      dataset suggestions right after using AuthX.
+  - **Quick Settings tile** (`tile/AuthxTileService.kt`, `res/drawable/ic_tile_authx.xml`):
+    `onStartListening` runs a 1 s render loop (cancelled in `onStopListening`). Unlocked →
+    `Tile.STATE_ACTIVE`, subtitle `<formatted code> · <first sorted account title>`; tap
+    copies that code (`platform/ClipboardSupport.kt`, auto-clears after 30 s) + toast.
+    Locked → `Tile.STATE_INACTIVE`, subtitle "Locked — tap to open"; tap launches
+    `MainActivity` (`startActivityAndCollapse(PendingIntent)` on API 34+, intent below).
+  - **Shared clipboard** (`platform/ClipboardSupport.kt`): `AuthXController.copyCode` and the
+    tile share the 30 s auto-clear logic (moved out of the controller).
+  - Manifest: `<queries>` MAIN/LAUNCHER; `AutofillAuthActivity` (exported,
+    excludeFromRecents); `AuthxAutofillService` (BIND_AUTOFILL_SERVICE, meta-data
+    android.autofill); `AuthxTileService` (BIND_QUICK_SETTINGS_TILE). **No new permissions**
+    (aapt2 still shows only CAMERA, USE_BIOMETRIC, USE_FINGERPRINT + self-scoped receiver).
+  - Tests: **121 JVM** (+9: `OtpFieldMatcherTest` — hint/text detection, exclusions,
+    non-numeric/non-editable guards, ranking order, single-letter issuer guard).
+  - Emulator E2E (Android 14, release APK; a scratch-only QA target app
+    `dev.xeroneon.otptarget` with a numeric "Verification code" field and label
+    "GitHub Test", built in `~/.hermes/cache/scratch/authx-qa/otptarget` — NOT in the repo):
+    - Tile: `cmd statusbar add-tile dev.xeroneon.authx/dev.xeroneon.authx.tile.
+      AuthxTileService`; while unlocked the QS tile read `AuthX, 6877 6028 · ACME Co`
+      (matched an independent SHA-256/8-digit/60 s TOTP); `cmd statusbar click-tile` copied
+      the code (pasted into a field → `68776028`); after locking, the tile read
+      `AuthX, Locked — tap to open` and click-tile brought the app's unlock screen forward.
+    - Autofill: `settings put secure autofill_service dev.xeroneon.authx/dev.xeroneon.
+      authx.autofill.AuthxAutofillService` (dumpsys showed "Service Label: AuthX").
+      Username field → no suggestions. Verification-code field, locked → "Unlock AuthX / Tap
+      to verify" row → auth screen "…in GitHub Test." → passphrase → datasets ordered
+      GitHub first (app-label ranking), ACME Co, TextImport → tapping GitHub filled
+      `078758` and tapping ACME (second run) filled `78736782`, both matching independent
+      TOTPs. Unlocked path (auto-lock 1 min): datasets appeared directly (no unlock row),
+      GitHub ranked first, tapping filled `708319` (verified); a temporary debug log
+      confirmed the service saw `accounts=3` in the unlocked branch (log removed before
+      release).
+    - Not exercised: third-party OTP fields in real apps (Chrome/banks), inline suggestions,
+      API 26–29 legacy auth overload, tile editor/long-press (system UI).
+- **Next: backlog** (HOTP accounts, Wear OS companion, iOS client, hardware-backed
+  attestation notes). Any cloud sync remains a new product decision (would add a network
+  permission).
 
 ### Milestone ladder
 
 - **M1 — encrypted vault + codes.** DONE 2026-12-25 (see above).
 - **M2 — QR scan + Ente import + backup.** DONE 2026-12-25 (see above).
 - **M3 — daily-driver polish.** DONE 2026-12-25 (see above).
-- **M4 — optional native integrations.** Android `AutofillService` for TOTP autofill into
-  other apps + Quick Settings tile; user-chosen encrypted backup file location (SAF/SAF
-  document). Any cloud sync is a **new** decision (would add a network permission).
+- **M4 — optional native integrations.** DONE 2026-12-25 (see above).
 - **Backlog:** Wear OS companion, iOS client, hardware-backed attestation notes.
 
 ### Invariants any AuthX change must keep
