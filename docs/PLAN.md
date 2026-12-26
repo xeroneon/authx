@@ -315,8 +315,8 @@ import/export — no backend, no network permission.
     `9da623c27ba9d08a1e8ed46cc94140ab046faa4713efc2c23194be7db4723856`, commit `9cf0d53`,
     release id 164 on `xeroneon/authx-releases`, verified anonymously; upgrades v0.4.0 in
     place).
-- **Next: backlog** (Wear OS companion, iOS client, hardware-backed attestation notes). Any
-  cloud sync remains a new product decision (would add a network permission).
+- **Next: backlog** (hardware-backed attestation notes). Any cloud sync remains a new
+  product decision (would add a network permission).
 
 ### Milestone ladder
 
@@ -325,7 +325,9 @@ import/export — no backend, no network permission.
 - **M3 — daily-driver polish.** DONE 2026-12-25 (see above).
 - **M4 — optional native integrations.** DONE 2026-12-25 (see above).
 - **M5 — HOTP accounts.** DONE 2026-12-26 (see above).
-- **Backlog:** Wear OS companion, iOS client, hardware-backed attestation notes.
+- **Backlog:** hardware-backed attestation notes.
+- **Dropped from scope (owner decision, 2026-12-26):** Wear OS companion and iOS client.
+  AuthX stays an Android-only app.
 
 ### Invariants any AuthX change must keep
 

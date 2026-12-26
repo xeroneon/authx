@@ -44,4 +44,4 @@ M1–M3 shipped:
   counter. Plain-text export writes `otpauth://hotp/…&counter=N`; encrypted backups keep
   type + counter; autofill shows HOTP codes too (counter advances only via Next code).
 
-Backlog (Wear OS, iOS, attestation notes) — see [docs/PLAN.md](docs/PLAN.md).
+Backlog (hardware-backed attestation notes) — see [docs/PLAN.md](docs/PLAN.md).
