@@ -1,6 +1,6 @@
 # AuthX — Architecture & Plan
 
-**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26** · **M6 shipped 2026-12-26** · **M7 shipped 2026-12-26** · **M8 shipped 2026-12-26** · **M9 in progress 2026-12-26**
+**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26** · **M6 shipped 2026-12-26** · **M7 shipped 2026-12-26** · **M8 shipped 2026-12-26** · **M9 shipped 2026-12-26**
 **Date:** 2026-12-25
 **Working name:** AuthX (workspace `~/.t3/projects/authx`)
 
@@ -466,7 +466,7 @@ import/export — no backend, no network permission.
     release id 177 on `xeroneon/authx-releases`, verified anonymously; final signed APK
     upgrades v0.7.0 keeping the vault and keeps `FLAG_SECURE` (screencap is an all-black
     frame); live toggle re-verified on the release APK).
-- **M9 — launcher icon redesign: Open Ring applied. in progress 2026-12-26.**
+- **M9 — launcher icon redesign: Open Ring applied. shipped 2026-12-26.**
   - Picked **Option A — Open Ring** from the M8 concepts (`docs/icon-concepts/`,
     `generate.py` geometry: 300° countdown arc r=21.5 stroke 8.5 + bright head dot r=5.8 +
     white keyhole, max glyph radius 27.34 < 33 safe zone).
@@ -480,7 +480,18 @@ import/export — no backend, no network permission.
     themed icons, accessible monochrome silhouette / wallpaper tint).
   - `ic_tile_authx.xml` (Quick Settings tile) stays the stock lock glyph (not part of this
     pass); B/C concepts kept only as documentation of rejected alternatives.
-  - Release line after publish.
+  - Verified on Android 14 emulator: 143 JVM tests pass; signed release installed over
+    v0.8.0 keeping the vault; Settings → App info showed the new adaptive icon rendered
+    (pixel probes + ASCII map: dark ink plate, `#2DD4BF` arc, `#99F6E4` head dot, `#F2F7F8`
+    keyhole). `aapt2 dump resources` shows `mipmap/ic_launcher` default (`anydpi`, from the
+    v26 file) + `anydpi-v33`; xmltree of the default has background+foreground only while
+    v33 adds `<monochrome>`; same for round. App launch still locked on the vault and
+    `FLAG_SECURE` holds (screencap empty). Not visually checked on device: themed
+    (monochrome) launcher icon rendering and launcher home-screen cache refresh.
+  - **Released as Android v0.9.0** (`android-v0.9.0`, asset `authx-native-v0.9.0.apk`,
+    3,646,660 B, SHA-256
+    `aa45b6dfd6b34081e3dbe501f3d27a6c8c6d9279b6b6e27682184e6a97ce2bfb`, commit `74192ea`,
+    release id 181 on `xeroneon/authx-releases`, verified anonymously).
 - **Next: backlog** (none open — hardware-backed notes shipped in M6). **Play Store
   distribution: skipped for now (owner decision, 2026-12-26)** — stay Forgejo / Obtainium.
   Any cloud sync remains a new product decision (would add a network permission).
@@ -496,7 +507,7 @@ import/export — no backend, no network permission.
 - **M7 — visual refresh: brand icons, smooth progress, modern design.** DONE 2026-12-26 (see above).
 - **M8 — Material You appearance option + accessibility pass.** DONE 2026-12-26 (see above);
   launcher icon concepts await pick in `docs/icon-concepts/`.
-- **M9 — launcher icon redesign (Open Ring).** in progress 2026-12-26 (see above).
+- **M9 — launcher icon redesign (Open Ring).** DONE 2026-12-26 (see above).
 - **Play Store distribution:** skipped for now (owner decision, 2026-12-26).
 - **Backlog:** none open. Cloud sync remains a new product decision (would add a network
   permission).
