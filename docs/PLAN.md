@@ -1,6 +1,6 @@
 # AuthX — Architecture & Plan
 
-**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26** · **M6 shipped 2026-12-26** · **M7 shipped 2026-12-26** · **M8 shipped 2026-12-26**
+**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26** · **M6 shipped 2026-12-26** · **M7 shipped 2026-12-26** · **M8 shipped 2026-12-26** · **M9 in progress 2026-12-26**
 **Date:** 2026-12-25
 **Working name:** AuthX (workspace `~/.t3/projects/authx`)
 
@@ -466,10 +466,24 @@ import/export — no backend, no network permission.
     release id 177 on `xeroneon/authx-releases`, verified anonymously; final signed APK
     upgrades v0.7.0 keeping the vault and keeps `FLAG_SECURE` (screencap is an all-black
     frame); live toggle re-verified on the release APK).
-- **Next: backlog** (none open — hardware-backed notes shipped in M6). Pending review: pick
-  one of the M8 launcher icon concepts (`docs/icon-concepts/README.md`); Play Store
-  distribution is an open question (privacy policy, Play App Signing/upgrade path, store
-  assets). Any cloud sync remains a new product decision (would add a network permission).
+- **M9 — launcher icon redesign: Open Ring applied. in progress 2026-12-26.**
+  - Picked **Option A — Open Ring** from the M8 concepts (`docs/icon-concepts/`,
+    `generate.py` geometry: 300° countdown arc r=21.5 stroke 8.5 + bright head dot r=5.8 +
+    white keyhole, max glyph radius 27.34 < 33 safe zone).
+  - `res/drawable/ic_launcher_background.xml`: full-bleed 108dp vector, `aapt:attr`
+    linear gradient `#0D1F29 → #04090D` plus radial glow `#0F766E` (α .58/.16/0).
+    `ic_launcher_foreground.xml`: arc `#2DD4BF`, head dot `#99F6E4`, keyhole `#F2F7F8`.
+    `ic_launcher_monochrome.xml`: same silhouette all `#FFFFFF` for themed icons.
+  - Adaptive wiring split by API level: `mipmap-anydpi-v26/ic_launcher[_round].xml` carry
+    background+foreground only (older platforms don't see an unknown `<monochrome>` tag);
+    new `mipmap-anydpi-v33/ic_launcher[_round].xml` add `<monochrome>` (Android 13+
+    themed icons, accessible monochrome silhouette / wallpaper tint).
+  - `ic_tile_authx.xml` (Quick Settings tile) stays the stock lock glyph (not part of this
+    pass); B/C concepts kept only as documentation of rejected alternatives.
+  - Release line after publish.
+- **Next: backlog** (none open — hardware-backed notes shipped in M6). **Play Store
+  distribution: skipped for now (owner decision, 2026-12-26)** — stay Forgejo / Obtainium.
+  Any cloud sync remains a new product decision (would add a network permission).
 
 ### Milestone ladder
 
@@ -482,6 +496,8 @@ import/export — no backend, no network permission.
 - **M7 — visual refresh: brand icons, smooth progress, modern design.** DONE 2026-12-26 (see above).
 - **M8 — Material You appearance option + accessibility pass.** DONE 2026-12-26 (see above);
   launcher icon concepts await pick in `docs/icon-concepts/`.
+- **M9 — launcher icon redesign (Open Ring).** in progress 2026-12-26 (see above).
+- **Play Store distribution:** skipped for now (owner decision, 2026-12-26).
 - **Backlog:** none open. Cloud sync remains a new product decision (would add a network
   permission).
 - **Dropped from scope (owner decision, 2026-12-26):** Wear OS companion and iOS client.

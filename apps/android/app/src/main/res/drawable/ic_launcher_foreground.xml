@@ -1,19 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder foreground: ring + keyhole, inside the 66dp safe circle. -->
+<!-- Open Ring (M9): 300-degree countdown arc + bright head dot around a white keyhole.
+     Authored on the 108dp adaptive grid; all ink sits inside the r=33dp safe circle
+     (max radius 27.34dp, checked by docs/icon-concepts/generate.py). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:pathData="M54,32h0.01a22,22 0 1 1 0,44h-0.01a22,22 0 1 1 0,-44z"
+        android:pathData="M75.291,56.992 A21.5,21.5 0 1,1 67.237,37.058"
         android:fillColor="#00000000"
         android:strokeColor="#2DD4BF"
-        android:strokeWidth="5" />
+        android:strokeWidth="8.5"
+        android:strokeLineCap="round" />
     <path
-        android:pathData="M54,43.5a5.5,5.5 0 1 1 0,11a5.5,5.5 0 1 1 0,-11z"
-        android:fillColor="#E6FFFA" />
+        android:pathData="M69.491,56.992 a5.8,5.8 0 1,1 11.6,0 a5.8,5.8 0 1,1 -11.6,0"
+        android:fillColor="#99F6E4" />
     <path
-        android:pathData="M51.5,52h5v13q0,2.5 -2.5,2.5q-2.5,0 -2.5,-2.5z"
-        android:fillColor="#E6FFFA" />
+        android:pathData="M47.8,48.5 a6.2,6.2 0 1,1 12.4,0 a6.2,6.2 0 1,1 -12.4,0"
+        android:fillColor="#F2F7F8" />
+    <path
+        android:pathData="M50.75,55.25 a3.25,3.25 0 0,1 6.5,0 v7.5 a3.25,3.25 0 0,1 -6.5,0 z"
+        android:fillColor="#F2F7F8" />
 </vector>

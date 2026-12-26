@@ -13,8 +13,7 @@ Capacitor, no network permission (CAMERA + normal USE_BIOMETRIC/USE_FINGERPRINT 
   `authx_prefs`/`dynamic_color`; pure rules + copy in `core/Appearance.kt`. `vaultBackground()`
   derives its gradient/glint from the active scheme. `PillToggle` uses radio semantics
   (`Role.RadioButton`, 48 dp targets); the appearance row uses `Role.Switch` toggle semantics.
-  Launcher icon concepts live in [docs/icon-concepts](../../docs/icon-concepts/README.md)
-  (review only until picked; `res/` still has the M0 placeholder mark).
+  Launcher icon: adopted Option A (Open Ring) from `docs/icon-concepts/` in M9; `res/drawable/ic_launcher_{background,foreground,monochrome}.xml` + v26/v33 adaptive XMLs.
 
 - **Visual refresh & brand glyphs (M7):** `ui/theme/BrandGlyphs.kt` bundles Simple Icons
   (CC0-1.0) path data + brand tile colors for 48 services; `IssuerBadges` returns a `brand`

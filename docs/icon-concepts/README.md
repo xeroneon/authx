@@ -1,8 +1,15 @@
-# AuthX launcher icon concepts (M8 — for pick)
+# AuthX launcher icon concepts (M8 review; **Option A — Open Ring selected & applied in M9**)
+
+**Selected 2026-12-26: Option A — Open Ring.** Applied to `res/drawable/ic_launcher_background.xml`,
+`ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`; `mipmap-anydpi-v26/ic_launcher[_round].xml`
+keep background+foreground only and new `mipmap-anydpi-v33/ic_launcher[_round].xml` add the
+`<monochrome>` layer for Android 13+ themed icons. Shipped in Android v0.9.0. B (Six Code) and C
+(Arch A) stay here as unused alternatives for the record. The Quick Settings tile icon
+(`res/drawable/ic_tile_authx.xml`) is still the stock lock glyph — not part of this pass.
 
 Three directions authored on the 108×108 adaptive-icon viewport (centre 54,54; safe circle
 r=33) using AuthX tokens (`#0F766E` teal, `#2DD4BF` bright, `#99F6E4` mint, `#070E14`/
-`#0F1A22` ink, `#F2F7F8` porcelain). **Nothing here has been applied to `res/` yet.**
+`#0F1A22` ink, `#F2F7F8` porcelain).
 
 Regenerate with `python3 generate.py` (uses `rsvg-convert`; no PIL). The script:
 
@@ -24,13 +31,14 @@ All three include a monochrome (themed-icon) silhouette as separate paths/shapes
 can tint them with wallpaper colors. B uses the light plate; A is dark; C is a saturated teal
 plate, so the pick is a real mood choice, not a recolor.
 
-## Applying a pick (after the user chooses)
+## Applying a pick (A is applied; this is the recipe for future changes)
 
 1. Rewrite `apps/android/app/src/main/res/drawable/ic_launcher_background.xml` (full-bleed
    vector, `aapt:attr` gradients for plate + glow), `ic_launcher_foreground.xml` and
    `ic_launcher_monochrome.xml` from the chosen option's geometry in `generate.py`.
-2. Keep `mipmap-anydpi-v26/ic_launcher[_round].xml` wiring as-is (background/foreground/
-   monochrome already point at those drawables).
+2. Keep the adaptive wiring split by API level: `mipmap-anydpi-v26/ic_launcher[_round].xml`
+   reference background+foreground only (older platforms never see an unknown `<monochrome>`
+   tag); `mipmap-anydpi-v33/ic_launcher[_round].xml` add the `<monochrome>` layer.
 3. Mine the optional status-bar/Quick Settings glyph from the same mark if desired
    (`drawable/ic_tile_authx.xml` is currently a stock lock; not part of this pass).
 4. Build, screenshot/structural-check, bump `versionCode`/`versionName`, release per

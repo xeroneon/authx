@@ -54,6 +54,9 @@ M1–M3 shipped:
   setup, settings and form screens with a deeper ink/porcelain palette and gradient
   backdrop. Glyph attribution in [CREDITS.md](CREDITS.md).
 
+- **Launcher icon redesign (M9):** the **Open Ring** mark is now the Android launcher icon
+  (midnight ink plate, teal glow, countdown arc + head dot + keyhole) with adaptive
+  foreground/background and an Android 13+ monochrome layer for themed icons.
 - **Appearance & accessibility (M8):** Settings → Appearance → **Material You colors** switch
   (off by default, Android 12+) makes AuthX follow the wallpaper/system dynamic palette in
   light and dark mode; the main vault, lock/autofill auth screens and backdrop all follow it.
