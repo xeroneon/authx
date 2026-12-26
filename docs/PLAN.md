@@ -241,6 +241,11 @@ import/export — no backend, no network permission.
       release).
     - Not exercised: third-party OTP fields in real apps (Chrome/banks), inline suggestions,
       API 26–29 legacy auth overload, tile editor/long-press (system UI).
+  - **Released as Android v0.4.0** (`android-v0.4.0`, asset `authx-native-v0.4.0.apk`,
+    3,573,112 B, SHA-256
+    `7472fecd14f8d831bcf4970c52a92c4cbe6fac73dc6b61ca1dc3412bb62697f3`, commit `e877be3`,
+    release id 160 on `xeroneon/authx-releases`, verified anonymously; upgrades v0.3.0 in
+    place).
 - **Next: backlog** (HOTP accounts, Wear OS companion, iOS client, hardware-backed
   attestation notes). Any cloud sync remains a new product decision (would add a network
   permission).
