@@ -460,7 +460,12 @@ import/export — no backend, no network permission.
     (27.34 / 28.41 / 29.95 ≤ 33.00), monochrome shapes and comparison sheet. **`res/`
     untouched — awaiting the user's pick before applying.**
   - QA screenshots contain live test-vault codes — scratch only, never committed.
-  - **Released as Android v0.8.0** — release line added after publish.
+  - **Released as Android v0.8.0** (`android-v0.8.0`, asset `authx-native-v0.8.0.apk`,
+    3,644,672 B, SHA-256
+    `4cc089105c4256c11fd17569592195ac461e4b531dd6e06d46222bf0f6a78da0`, commit `096f84a`,
+    release id 177 on `xeroneon/authx-releases`, verified anonymously; final signed APK
+    upgrades v0.7.0 keeping the vault and keeps `FLAG_SECURE` (screencap is an all-black
+    frame); live toggle re-verified on the release APK).
 - **Next: backlog** (none open — hardware-backed notes shipped in M6). Pending review: pick
   one of the M8 launcher icon concepts (`docs/icon-concepts/README.md`); Play Store
   distribution is an open question (privacy policy, Play App Signing/upgrade path, store
