@@ -356,7 +356,11 @@ import/export — no backend, no network permission.
     `StrongBoxUnavailableException` fallback (the emulator exposes neither StrongBox nor a
     hardware-backed keystore, so it honestly reports Software-backed). API 26–30
     `isInsideSecureHardware` path not exercised (AVD is API 34).
-  - **Released as Android v0.6.0** — release line added below after publish.
+  - **Released as Android v0.6.0** (`android-v0.6.0`, asset `authx-native-v0.6.0.apk`,
+    3,573,112 B, SHA-256
+    `984c07dcb2e859ef1dbc9a3aa395b3f992d80c4629236375e6cfe31e7f4997eb`, commit `923f73a`,
+    release id 166 on `xeroneon/authx-releases`, verified anonymously; upgrades v0.5.0 in
+    place).
 - **Next: backlog** (none open — the hardware-backed attestation notes shipped in M6). Any
   cloud sync remains a new product decision (would add a network permission).
 
