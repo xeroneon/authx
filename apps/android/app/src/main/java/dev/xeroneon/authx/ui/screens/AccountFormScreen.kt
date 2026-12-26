@@ -40,6 +40,7 @@ import dev.xeroneon.authx.AuthXController
 import dev.xeroneon.authx.core.CodeFormat
 import dev.xeroneon.authx.core.OtpAlgorithms
 import dev.xeroneon.authx.core.OtpAuthParser
+import dev.xeroneon.authx.core.OtpType
 import dev.xeroneon.authx.core.VaultAccount
 import dev.xeroneon.authx.ui.components.Glyph
 import dev.xeroneon.authx.ui.components.GlyphButton
@@ -60,6 +61,8 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
     var algorithm by remember(account?.id) { mutableStateOf(OtpAlgorithms.normalize(account?.algorithm) ?: OtpAlgorithms.SHA1) }
     var digits by remember(account?.id) { mutableStateOf(account?.digits ?: 6) }
     var period by remember(account?.id) { mutableStateOf(account?.period ?: 30) }
+    var otpType by remember(account?.id) { mutableStateOf(account?.type ?: OtpType.TOTP) }
+    var counterText by remember(account?.id) { mutableStateOf((account?.counter ?: 0L).toString()) }
     var advanced by remember { mutableStateOf(false) }
     var linkText by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
@@ -79,11 +82,21 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
             formError = e.message ?: "Secret key isn't valid Base32"
             return
         }
+        val counter = if (otpType == OtpType.HOTP) {
+            val parsedCounter = counterText.trim().toLongOrNull()
+            if (parsedCounter == null || parsedCounter < 0) {
+                formError = "Counter must be a whole number (0 or more)"
+                return
+            }
+            parsedCounter
+        } else {
+            0L
+        }
         formError = null
         if (editing && account != null) {
-            controller.updateAccount(account.id, issuer, label, normalized, algorithm, digits, period, folder)
+            controller.updateAccount(account.id, issuer, label, normalized, algorithm, digits, period, folder, otpType, counter)
         } else {
-            controller.addAccount(issuer, label, normalized, algorithm, digits, period, folder)
+            controller.addAccount(issuer, label, normalized, algorithm, digits, period, folder, otpType, counter)
         }
     }
 
@@ -95,7 +108,7 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
             return
         }
         formError = null
-        controller.addAccount(parsed.issuer, parsed.label, parsed.secret, parsed.algorithm, parsed.digits, parsed.period)
+        controller.addAccountFromParams(parsed)
     }
 
     Column(
@@ -202,6 +215,40 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                     keyboardActions = KeyboardActions(onDone = { submitManual() }),
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 )
+                Text(
+                    text = "Type",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
+                )
+                PillToggle(
+                    options = listOf("TOTP", "HOTP"),
+                    selectedIndex = if (otpType == OtpType.HOTP) 1 else 0,
+                    onSelect = { index ->
+                        otpType = if (index == 1) OtpType.HOTP else OtpType.TOTP
+                        formError = null
+                        controller.clearSaveError()
+                    },
+                    enabled = !controller.busy,
+                )
+                if (otpType == OtpType.HOTP) {
+                    OutlinedTextField(
+                        value = counterText,
+                        onValueChange = { counterText = it.filter { ch -> ch.isDigit() }; formError = null; controller.clearSaveError() },
+                        label = { Text("Counter") },
+                        singleLine = true,
+                        enabled = !controller.busy,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submitManual() }),
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    )
+                    Text(
+                        text = "Counter-based (RFC 4226). Use \u201cNext code\u201d on the account after each code is used.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
                 TextButton(
                     onClick = { advanced = !advanced },
                     modifier = Modifier.padding(top = 4.dp),
@@ -233,18 +280,20 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                         onSelect = { digits = digitChoices[it] },
                         enabled = !controller.busy,
                     )
-                    Text(
-                        text = "Period (seconds)",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
-                    )
-                    PillToggle(
-                        options = periodChoices.map { "${it}s" },
-                        selectedIndex = periodChoices.indexOf(period).coerceAtLeast(0),
-                        onSelect = { period = periodChoices[it] },
-                        enabled = !controller.busy,
-                    )
+                    if (otpType == OtpType.TOTP) {
+                        Text(
+                            text = "Period (seconds)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
+                        )
+                        PillToggle(
+                            options = periodChoices.map { "${it}s" },
+                            selectedIndex = periodChoices.indexOf(period).coerceAtLeast(0),
+                            onSelect = { period = periodChoices[it] },
+                            enabled = !controller.busy,
+                        )
+                    }
                 }
                 val error = formError ?: controller.saveError
                 if (error != null) {
@@ -274,7 +323,7 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                     modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(128.dp),
                 )
                 Text(
-                    text = "Accepts otpauth://totp/… links with secret, issuer, digits, period and algorithm.",
+                    text = "Accepts otpauth://totp/… or otpauth://hotp/… links with secret, issuer, digits, algorithm and (for HOTP) counter.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),

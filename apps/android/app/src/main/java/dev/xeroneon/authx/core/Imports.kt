@@ -83,7 +83,10 @@ object OtpAuthTextParser {
     }
 }
 
-/** Serialises accounts back to `otpauth://totp/...` URIs (plain-text export, Ente-compatible). */
+/**
+ * Serialises accounts back to `otpauth://totp/...` (or `otpauth://hotp/...&counter=N`)
+ * URIs — plain-text export, Ente-compatible.
+ */
 object OtpAuthExporter {
 
     fun exportLine(account: VaultAccount): String {
@@ -95,13 +98,18 @@ object OtpAuthExporter {
             label.isNotEmpty() -> encode(label)
             else -> "Account"
         }
+        val type = if (account.isHotp) "hotp" else "totp"
         val query = StringBuilder()
         query.append("secret=").append(account.secret)
         if (issuer.isNotEmpty()) query.append("&issuer=").append(encode(issuer))
         query.append("&algorithm=").append(account.normalizedAlgorithm())
         query.append("&digits=").append(account.digits)
-        query.append("&period=").append(account.period)
-        return "otpauth://totp/$name?$query"
+        if (account.isHotp) {
+            query.append("&counter=").append(account.counter.coerceAtLeast(0L))
+        } else {
+            query.append("&period=").append(account.period)
+        }
+        return "otpauth://$type/$name?$query"
     }
 
     /** One URI per line, trailing newline. */
@@ -120,9 +128,17 @@ data class MergeResult(
     val skippedDuplicates: Int,
 )
 
+private data class MergeKey(
+    val type: OtpType,
+    val secret: String,
+    val issuer: String,
+    val label: String,
+)
+
 /**
  * Merge incoming accounts into the existing vault list. Duplicates are detected on
- * (secret, issuer, label), case-insensitively; incoming ids are kept unless blank/conflicting.
+ * (type, secret, issuer, label), case-insensitively; incoming ids are kept unless blank/conflicting.
+ * Existing accounts are never overwritten, so a re-imported HOTP account keeps its live counter.
  */
 fun mergeAccounts(
     existing: List<VaultAccount>,
@@ -130,9 +146,9 @@ fun mergeAccounts(
     nowMillis: Long,
     newId: () -> String = { UUID.randomUUID().toString() },
 ): MergeResult {
-    fun key(a: VaultAccount) = Triple(a.secret.uppercase(), a.issuer.trim().lowercase(), a.label.trim().lowercase())
+    fun key(a: VaultAccount) = MergeKey(a.type, a.secret.uppercase(), a.issuer.trim().lowercase(), a.label.trim().lowercase())
 
-    val keys = HashSet<Triple<String, String, String>>()
+    val keys = HashSet<MergeKey>()
     val ids = HashSet<String>()
     val out = ArrayList<VaultAccount>(existing.size)
     for (account in existing) {
@@ -176,4 +192,6 @@ fun accountFromParams(
     digits = params.digits,
     period = params.period,
     createdAt = nowMillis,
+    type = if (params.type == "hotp") OtpType.HOTP else OtpType.TOTP,
+    counter = if (params.type == "hotp") params.counter.coerceAtLeast(0L) else 0L,
 )

@@ -112,4 +112,37 @@ class VaultModelsAndFormatTest {
         val sorted = sortAccounts(list).map { it.id }
         assertEquals(listOf("3", "2", "4", "1"), sorted)
     }
+
+    // --- HOTP accounts (RFC 4226) ---
+
+    @Test
+    fun hotpAccountUsesStoredCounterNotTime() {
+        val account = VaultAccount(id = "1", issuer = "RFC", secret = sha1Secret, type = OtpType.HOTP, counter = 0L)
+        assertTrue(account.isHotp)
+        assertEquals("755224", account.codeAt(0))
+        assertEquals("755224", account.codeAt(1_700_000_000)) // time has no effect on HOTP
+        val expected = listOf(
+            "755224", "287082", "359152", "969429", "338314",
+            "254676", "287922", "162583", "399871", "520489",
+        )
+        expected.forEachIndexed { counter, code ->
+            assertEquals(code, account.copy(counter = counter.toLong()).codeAt(59))
+        }
+        assertFalse(account.copy(type = OtpType.TOTP).isHotp)
+    }
+
+    @Test
+    fun hotpHonorsDigitsAndAlgorithm() {
+        // RFC 6238 Appendix B values at T=59 correspond to HOTP counter 1.
+        val sha1Eight = VaultAccount(id = "1", issuer = "RFC", secret = sha1Secret, digits = 8, type = OtpType.HOTP, counter = 1)
+        assertEquals("94287082", sha1Eight.codeAt(0))
+        val sha256 = VaultAccount(id = "2", issuer = "RFC", secret = sha256Secret, algorithm = OtpAlgorithms.SHA256, digits = 8, type = OtpType.HOTP, counter = 1)
+        assertEquals("46119246", sha256.codeAt(0))
+        val sha512 = VaultAccount(
+            id = "3", issuer = "RFC",
+            secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA=",
+            algorithm = OtpAlgorithms.SHA512, digits = 8, type = OtpType.HOTP, counter = 1,
+        )
+        assertEquals("90693936", sha512.codeAt(0))
+    }
 }

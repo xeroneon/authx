@@ -140,4 +140,44 @@ class VaultManagerTest {
             .let { (it as kotlinx.serialization.json.JsonObject)["key"].toString() }
         assertEquals(before, after)
     }
+
+    @Test
+    fun savedHotpAccountKeepsCounterAcrossReload() {
+        val m = manager()
+        val vault = m.create(passphrase, iterations = 12_000)
+        val hotp = VaultAccount(
+            id = "hotp-1",
+            issuer = "HOTP Co",
+            label = "alice",
+            secret = rfcSecret,
+            type = OtpType.HOTP,
+            counter = 7L,
+            createdAt = 99L,
+        )
+        m.write(vault.withPayload(vault.payload.copy(accounts = listOf(hotp))))
+        vault.close()
+
+        val reopened = manager().unlock(passphrase)
+        val loaded = reopened.payload.accounts.single()
+        assertEquals(OtpType.HOTP, loaded.type)
+        assertEquals(7L, loaded.counter)
+        assertEquals("162583", loaded.codeAt(59)) // RFC 4226 counter 7
+        reopened.close()
+    }
+
+    @Test
+    fun legacyPayloadWithoutTypeOrCounterLoadsAsTotp() {
+        val payloadJson = """{"version":1,"accounts":[{"id":"old","issuer":"Legacy","label":"old","secret":"$rfcSecret"}]}"""
+        val envelope = VaultCrypto.createVaultJson(passphrase, payloadJson, iterations = 12_000)
+        val file = File(tmp.root, "vault/authx.vault")
+        file.parentFile.mkdirs()
+        file.writeText(envelope)
+
+        val vault = manager().unlock(passphrase)
+        val loaded = vault.payload.accounts.single()
+        assertEquals(OtpType.TOTP, loaded.type)
+        assertEquals(0L, loaded.counter)
+        assertEquals("287082", loaded.codeAt(59))
+        vault.close()
+    }
 }

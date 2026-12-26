@@ -53,7 +53,8 @@ object AutofillResponses {
     private fun datasetTitle(account: VaultAccount): String {
         val title = account.title()
         val subtitle = account.subtitle()
-        return if (subtitle.isEmpty()) "AuthX · $title" else "AuthX · $title ($subtitle)"
+        val base = if (subtitle.isEmpty()) "AuthX · $title" else "AuthX · $title ($subtitle)"
+        return if (account.isHotp) "$base · HOTP #${account.counter}" else base
     }
 
     /** App label for ranking accounts; falls back to the package name. */

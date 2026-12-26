@@ -38,5 +38,10 @@ M1–M3 shipped:
   locked; accounts matching the requesting app appear first) and a **Quick Settings tile**
   showing the first account's live code when unlocked (tap to copy) or "Locked — tap to
   open".
+- **HOTP (counter-based) accounts (M5):** RFC 4226 codes from a stored counter. Paste
+  `otpauth://hotp/…&counter=N` links, scan them, or choose HOTP in the manual form; cards
+  show `HOTP · Counter N` with a **Next code** button that advances and persists the
+  counter. Plain-text export writes `otpauth://hotp/…&counter=N`; encrypted backups keep
+  type + counter; autofill shows HOTP codes too (counter advances only via Next code).
 
-Backlog (HOTP accounts, Wear OS, iOS) — see [docs/PLAN.md](docs/PLAN.md).
+Backlog (Wear OS, iOS, attestation notes) — see [docs/PLAN.md](docs/PLAN.md).

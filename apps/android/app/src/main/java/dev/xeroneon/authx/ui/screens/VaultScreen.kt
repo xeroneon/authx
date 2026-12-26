@@ -182,8 +182,8 @@ fun VaultScreen(controller: AuthXController) {
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(visible, key = { it.id }) { account ->
-                            val epoch = nowMillis / 1000
-                            val code = remember(epoch, account.id, account.secret, account.algorithm, account.digits, account.period) {
+                            val epoch = if (account.isHotp) 0L else nowMillis / 1000
+                            val code = remember(epoch, account.id, account.secret, account.algorithm, account.digits, account.period, account.type, account.counter) {
                                 runCatching { account.codeAt(epoch) }.getOrDefault("------")
                             }
                             val periodMs = account.period.toLong().coerceAtLeast(1) * 1000L
@@ -201,6 +201,7 @@ fun VaultScreen(controller: AuthXController) {
                                     copiedId = account.id
                                 },
                                 onEdit = { controller.openEdit(account.id) },
+                                onNextCode = { controller.advanceHotpCounter(account.id) },
                             )
                         }
                     }
@@ -286,6 +287,7 @@ private fun AccountCard(
     copied: Boolean,
     onClick: () -> Unit,
     onEdit: () -> Unit,
+    onNextCode: () -> Unit,
 ) {
     val badge = remember(account.issuer, account.label) { IssuerBadges.badgeFor(account.issuer, account.label) }
     val secondary = remember(account.issuer, account.label, account.folder) {
@@ -340,24 +342,53 @@ private fun AccountCard(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f).padding(start = 4.dp),
                 )
-                Text(
-                    text = if (copied) "Copied" else "${secondsLeft}s",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (copied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = 10.dp),
+                if (copied) {
+                    Text(
+                        text = "Copied",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(end = 10.dp),
+                    )
+                } else if (!account.isHotp) {
+                    Text(
+                        text = "${secondsLeft}s",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = 10.dp),
+                    )
+                }
+            }
+            if (account.isHotp) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp),
+                ) {
+                    Text(
+                        text = "HOTP · Counter ${account.counter}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = onNextCode,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    ) {
+                        Text("Next code")
+                    }
+                }
+            } else {
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, end = 10.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp)),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 4.dp, end = 10.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp)),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            )
         }
     }
 }

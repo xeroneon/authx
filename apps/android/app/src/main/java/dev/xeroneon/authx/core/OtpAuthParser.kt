@@ -2,7 +2,10 @@ package dev.xeroneon.authx.core
 
 import java.net.URLDecoder
 
-/** Parsed `otpauth://` link. `label` is the account name, `issuer` the service name. */
+/**
+ * Parsed `otpauth://` link. `label` is the account name, `issuer` the service name.
+ * `type` is "totp" or "hotp"; `counter` is only meaningful for hotp links.
+ */
 data class OtpAuthParams(
     val type: String,
     val issuer: String,
@@ -11,12 +14,14 @@ data class OtpAuthParams(
     val algorithm: String,
     val digits: Int,
     val period: Int,
+    val counter: Long = 0L,
 )
 
 /**
- * Forgiving `otpauth://totp/...` parser (RFC-style key URI used by Google Authenticator, Aegis,
- * Ente, etc.). Pure Kotlin so it can be unit-tested on the JVM. Throws IllegalArgumentException
- * with a short user-facing message on bad input. HOTP links are rejected for now (M1 is TOTP only).
+ * Forgiving `otpauth://totp/...` / `otpauth://hotp/...` parser (RFC-style key URI used by
+ * Google Authenticator, Aegis, Ente, etc.). Pure Kotlin so it can be unit-tested on the JVM.
+ * Throws IllegalArgumentException with a short user-facing message on bad input.
+ * HOTP links must carry a non-negative integer `counter`; period is ignored for them.
  */
 object OtpAuthParser {
 
@@ -32,9 +37,9 @@ object OtpAuthParser {
 
         val slash = pathPart.indexOf('/')
         val type = (if (slash >= 0) pathPart.substring(0, slash) else pathPart).trim().lowercase()
-        if (type != "totp") {
+        if (type != "totp" && type != "hotp") {
             throw IllegalArgumentException(
-                if (type == "hotp") "HOTP links aren't supported yet" else "Unsupported otpauth type: ${type.ifEmpty { "(none)" }}",
+                "Unsupported otpauth type: ${type.ifEmpty { "(none)" }}",
             )
         }
         val rawLabel = if (slash >= 0) decodeComponent(pathPart.substring(slash + 1)).trim() else ""
@@ -60,8 +65,19 @@ object OtpAuthParser {
             OtpAlgorithms.normalize(rawAlg) ?: throw IllegalArgumentException("Unsupported algorithm: $rawAlg")
         } ?: OtpAlgorithms.SHA1
         val digits = parseDigits(params["digits"])
-        val period = parsePeriod(params["period"])
-        return OtpAuthParams(type = "totp", issuer = issuer, label = label, secret = secret, algorithm = algorithm, digits = digits, period = period)
+        val hotp = type == "hotp"
+        val period = if (hotp) TotpEngine.DEFAULT_PERIOD.toInt() else parsePeriod(params["period"])
+        val counter = if (hotp) parseCounter(params["counter"]) else 0L
+        return OtpAuthParams(
+            type = type,
+            issuer = issuer,
+            label = label,
+            secret = secret,
+            algorithm = algorithm,
+            digits = digits,
+            period = period,
+            counter = counter,
+        )
     }
 
     private fun parseQuery(query: String): Map<String, String> {
@@ -97,6 +113,13 @@ object OtpAuthParser {
         if (raw.isNullOrBlank()) return TotpEngine.DEFAULT_PERIOD.toInt()
         val value = raw.trim().toIntOrNull() ?: throw IllegalArgumentException("Period must be a number")
         if (value !in 1..300) throw IllegalArgumentException("Period must be between 1 and 300 seconds")
+        return value
+    }
+
+    private fun parseCounter(raw: String?): Long {
+        if (raw.isNullOrBlank()) throw IllegalArgumentException("HOTP link is missing its counter")
+        val value = raw.trim().toLongOrNull() ?: throw IllegalArgumentException("Counter must be a whole number")
+        if (value < 0) throw IllegalArgumentException("Counter can't be negative")
         return value
     }
 }

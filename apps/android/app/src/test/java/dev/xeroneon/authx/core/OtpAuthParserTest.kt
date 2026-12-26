@@ -107,7 +107,6 @@ class OtpAuthParserTest {
     @Test
     fun schemeAndTypeAreValidated() {
         expectError("https://example.com", "otpauth://")
-        expectError("otpauth://hotp/A:b?secret=$secret&counter=1", "HOTP")
         expectError("otpauth://steam/A:b?secret=$secret", "Unsupported otpauth type")
     }
 
@@ -166,5 +165,43 @@ class OtpAuthParserTest {
         val p = OtpAuthParser.parse("  otpauth://totp/A:b?secret=$secret  ")
         assertEquals("A", p.issuer)
         assertEquals("b", p.label)
+    }
+
+    // --- HOTP links (RFC 4226 counter-based) ---
+
+    @Test
+    fun parsesHotpLinkWithCounter() {
+        val p = OtpAuthParser.parse(
+            "otpauth://hotp/ACME%20Co:alice?secret=$secret&issuer=ACME%20Co&counter=7&digits=8&algorithm=SHA256",
+        )
+        assertEquals("hotp", p.type)
+        assertEquals("ACME Co", p.issuer)
+        assertEquals("alice", p.label)
+        assertEquals(secret, p.secret)
+        assertEquals(7L, p.counter)
+        assertEquals(8, p.digits)
+        assertEquals(OtpAlgorithms.SHA256, p.algorithm)
+        assertEquals(30, p.period) // period is unused for HOTP
+    }
+
+    @Test
+    fun totpLinksIgnoreCounterAndDefaultToZero() {
+        val p = OtpAuthParser.parse("otpauth://totp/A:b?secret=$secret&counter=5&period=60")
+        assertEquals("totp", p.type)
+        assertEquals(0L, p.counter)
+        assertEquals(60, p.period)
+    }
+
+    @Test
+    fun hotpRequiresValidNonNegativeCounter() {
+        expectError("otpauth://hotp/A:b?secret=$secret", "missing its counter")
+        expectError("otpauth://hotp/A:b?secret=$secret&counter=", "missing its counter")
+        expectError("otpauth://hotp/A:b?secret=$secret&counter=abc", "whole number")
+        expectError("otpauth://hotp/A:b?secret=$secret&counter=-1", "negative")
+        expectError("otpauth://hotp/A:b?secret=$secret&counter=99999999999999999999", "whole number")
+        assertEquals(0L, OtpAuthParser.parse("otpauth://hotp/A:b?secret=$secret&counter=0").counter)
+        assertEquals(Long.MAX_VALUE, OtpAuthParser.parse("otpauth://hotp/A:b?secret=$secret&counter=9223372036854775807").counter)
+        // Period is ignored for HOTP, so a bad/odd period does not reject a HOTP link.
+        assertEquals(30, OtpAuthParser.parse("otpauth://hotp/A:b?secret=$secret&counter=2&period=900").period)
     }
 }

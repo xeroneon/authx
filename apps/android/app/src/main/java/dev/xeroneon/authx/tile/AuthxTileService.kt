@@ -85,7 +85,8 @@ class AuthxTileService : TileService() {
                     val code = runCatching { first.codeAt(epoch) }.getOrNull()
                     tile.state = Tile.STATE_ACTIVE
                     tile.subtitle = if (code != null) {
-                        "${CodeFormat.format(code)} · ${first.title()}"
+                        val hotpTag = if (first.isHotp) " #${first.counter}" else ""
+                        "${CodeFormat.format(code)} · ${first.title()}$hotpTag"
                     } else {
                         first.title()
                     }

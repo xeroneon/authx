@@ -1,6 +1,14 @@
 package dev.xeroneon.authx.core
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+
+/** Whether an account is time-based (RFC 6238) or counter-based (RFC 4226). */
+@Serializable
+enum class OtpType {
+    @SerialName("totp") TOTP,
+    @SerialName("hotp") HOTP,
+}
 
 /** Canonical OTP algorithm names stored in the vault. */
 object OtpAlgorithms {
@@ -34,7 +42,7 @@ object OtpAlgorithms {
 }
 
 /**
- * One TOTP account as stored inside the (encrypted) vault payload.
+ * One OTP account as stored inside the (encrypted) vault payload.
  * `secret` is canonical Base32 (uppercase, no spaces or padding).
  */
 @Serializable
@@ -49,7 +57,13 @@ data class VaultAccount(
     /** Optional folder/tag for grouping; empty means unfiled. */
     val folder: String = "",
     val createdAt: Long = 0L,
+    /** Time-based (TOTP, default — the pre-HOTP vault layout) or counter-based (HOTP). */
+    val type: OtpType = OtpType.TOTP,
+    /** Current counter for HOTP accounts; ignored for TOTP. */
+    val counter: Long = 0L,
 ) {
+    val isHotp: Boolean get() = type == OtpType.HOTP
+
     /** Primary display line: issuer, else label, else a generic fallback. */
     fun title(): String = issuer.trim().ifEmpty { label.trim().ifEmpty { "Account" } }
 
@@ -61,14 +75,19 @@ data class VaultAccount(
 
     fun normalizedAlgorithm(): String = OtpAlgorithms.normalize(algorithm) ?: OtpAlgorithms.SHA1
 
-    fun codeAt(epochSeconds: Long): String = TotpEngine.totp(
-        secret = Base32.decode(secret),
-        epochSeconds = epochSeconds,
-        period = period.toLong().coerceAtLeast(1),
-        digits = digits.coerceIn(6, 10),
-        algorithm = OtpAlgorithms.hmacName(normalizedAlgorithm()),
-    )
+    /** Live TOTP code for [epochSeconds], or the current HOTP code for the stored counter. */
+    fun codeAt(epochSeconds: Long): String {
+        val key = Base32.decode(secret)
+        val algorithmName = OtpAlgorithms.hmacName(normalizedAlgorithm())
+        val digitCount = digits.coerceIn(6, 10)
+        return if (isHotp) {
+            TotpEngine.hotp(key, counter.coerceAtLeast(0L), digitCount, algorithmName)
+        } else {
+            TotpEngine.totp(key, epochSeconds, period.toLong().coerceAtLeast(1), digitCount, algorithmName)
+        }
+    }
 
+    /** TOTP seconds until the current code rolls over (not meaningful for HOTP). */
     fun secondsRemainingAt(epochSeconds: Long): Long =
         TotpEngine.secondsRemaining(epochSeconds, period.toLong().coerceAtLeast(1))
 }

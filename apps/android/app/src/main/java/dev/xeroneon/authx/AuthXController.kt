@@ -15,6 +15,7 @@ import dev.xeroneon.authx.core.ImportKind
 import dev.xeroneon.authx.core.OtpAuthExporter
 import dev.xeroneon.authx.core.OtpAuthParams
 import dev.xeroneon.authx.core.OtpAuthTextParser
+import dev.xeroneon.authx.core.OtpType
 import dev.xeroneon.authx.core.UnlockedVault
 import dev.xeroneon.authx.core.VaultAccount
 import dev.xeroneon.authx.core.VaultBackup
@@ -414,7 +415,17 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
 
     // --- accounts ------------------------------------------------------------------------
 
-    fun addAccount(issuer: String, label: String, secret: String, algorithm: String, digits: Int, period: Int, folder: String = "") {
+    fun addAccount(
+        issuer: String,
+        label: String,
+        secret: String,
+        algorithm: String,
+        digits: Int,
+        period: Int,
+        folder: String = "",
+        type: OtpType = OtpType.TOTP,
+        counter: Long = 0L,
+    ) {
         if (!isUnlocked) return
         val account = VaultAccount(
             id = UUID.randomUUID().toString(),
@@ -426,17 +437,30 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
             period = period,
             folder = folder.trim(),
             createdAt = System.currentTimeMillis(),
+            type = type,
+            counter = if (type == OtpType.HOTP) counter.coerceAtLeast(0L) else 0L,
         )
         persist(accounts + account) { screen = AppScreen.VaultList }
     }
 
-    /** Add an account decoded from a QR code (already validated by OtpAuthParser). */
+    /** Add an account decoded from a QR code or link (already validated by OtpAuthParser). */
     fun addAccountFromParams(params: OtpAuthParams) {
         if (!isUnlocked) return
         persist(accounts + accountFromParams(params)) { screen = AppScreen.VaultList }
     }
 
-    fun updateAccount(id: String, issuer: String, label: String, secret: String, algorithm: String, digits: Int, period: Int, folder: String = "") {
+    fun updateAccount(
+        id: String,
+        issuer: String,
+        label: String,
+        secret: String,
+        algorithm: String,
+        digits: Int,
+        period: Int,
+        folder: String = "",
+        type: OtpType = OtpType.TOTP,
+        counter: Long = 0L,
+    ) {
         if (!isUnlocked) return
         val existing = accounts.firstOrNull { it.id == id } ?: return
         val updated = existing.copy(
@@ -447,6 +471,8 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
             digits = digits,
             period = period,
             folder = folder.trim(),
+            type = type,
+            counter = if (type == OtpType.HOTP) counter.coerceAtLeast(0L) else 0L,
         )
         persist(accounts.map { if (it.id == id) updated else it }) { screen = AppScreen.VaultList }
     }
@@ -454,6 +480,19 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
     fun deleteAccount(id: String) {
         if (!isUnlocked) return
         persist(accounts.filterNot { it.id == id }) { screen = AppScreen.VaultList }
+    }
+
+    /**
+     * Advance a HOTP account's counter by one and persist the vault. Older codes stop being
+     * valid; the next code is generated from the new counter. No-op for TOTP accounts or at
+     * the Long.MAX_VALUE limit.
+     */
+    fun advanceHotpCounter(id: String) {
+        if (!isUnlocked) return
+        val existing = accounts.firstOrNull { it.id == id } ?: return
+        if (!existing.isHotp || existing.counter >= Long.MAX_VALUE) return
+        val next = accounts.map { if (it.id == id) it.copy(counter = it.counter + 1) else it }
+        persist(next) { }
     }
 
     /** Re-encrypt + atomically save the new account list; UI updates only after the write lands. */

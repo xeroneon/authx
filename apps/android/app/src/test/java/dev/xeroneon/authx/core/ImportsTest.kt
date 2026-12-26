@@ -1,6 +1,7 @@
 package dev.xeroneon.authx.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,7 +50,7 @@ class ImportsTest {
     @Test
     fun countsInvalidUrisAsSkippedWithoutFailing() {
         val text = "otpauth://totp/Good:one?secret=$secret\n" +
-            "otpauth://hotp/Unsupported:two?secret=$secret&counter=1\n" +
+            "otpauth://hotp/Unsupported:two?secret=$secret\n" +
             "otpauth://totp/MissingSecret:three?issuer=X\n" +
             "otpauth://totp/Good:four?secret=$secret"
         val result = OtpAuthTextParser.parseMany(text)
@@ -173,5 +174,87 @@ class ImportsTest {
         val params = OtpAuthParams("totp", "ACME", "jane", secret, OtpAlgorithms.SHA512, 8, 60)
         val account = accountFromParams(params, nowMillis = 42, id = "fixed-id")
         assertEquals(VaultAccount("fixed-id", "ACME", "jane", secret, OtpAlgorithms.SHA512, 8, 60, createdAt = 42L), account)
+    }
+
+    // --- HOTP text export / import / merge ---
+
+    @Test
+    fun exporterRoundTripsHotpCounter() {
+        val hotp = VaultAccount(
+            id = "h",
+            issuer = "HOTP Co",
+            label = "alice",
+            secret = secret,
+            algorithm = OtpAlgorithms.SHA256,
+            digits = 8,
+            type = OtpType.HOTP,
+            counter = 42L,
+        )
+        val line = OtpAuthExporter.exportLine(hotp)
+        assertTrue(line.startsWith("otpauth://hotp/HOTP%20Co:alice?secret=$secret"))
+        assertTrue(line.contains("&counter=42"))
+        assertFalse(line.contains("period="))
+        val back = OtpAuthParser.parse(line)
+        assertEquals("hotp", back.type)
+        assertEquals(42L, back.counter)
+        assertEquals(OtpAlgorithms.SHA256, back.algorithm)
+        assertEquals(8, back.digits)
+
+        val account = accountFromParams(back, nowMillis = 9, id = "h2")
+        assertEquals(OtpType.HOTP, account.type)
+        assertEquals(42L, account.counter)
+        assertEquals(TotpEngine.hotp(Base32.decode(secret), 42L, 8, TotpEngine.HMAC_SHA256), account.codeAt(0))
+    }
+
+    @Test
+    fun textParserImportsHotpAndCountsMissingCounterAsSkipped() {
+        val text = "otpauth://hotp/GitHub:octocat?secret=$secret&counter=1\n" +
+            "otpauth://hotp/Broken:user?secret=$secret\n" +
+            "otpauth://totp/Time:user?secret=$secret"
+        val result = OtpAuthTextParser.parseMany(text)
+        assertEquals(listOf("hotp", "totp"), result.params.map { it.type })
+        assertEquals(1L, result.params[0].counter)
+        assertEquals(1, result.skipped)
+    }
+
+    @Test
+    fun mergeTreatsTotpAndHotpOfSameSecretAsDifferentAccounts() {
+        val existing = listOf(VaultAccount(id = "t", issuer = "ACME", label = "a", secret = secret))
+        val incoming = listOf(
+            VaultAccount(id = "h", issuer = "ACME", label = "a", secret = secret, type = OtpType.HOTP, counter = 3),
+        )
+        val result = mergeAccounts(existing, incoming, nowMillis = 5)
+        assertEquals(1, result.imported)
+        assertEquals(0, result.skippedDuplicates)
+        assertEquals(listOf("t", "h"), result.accounts.map { it.id })
+        assertEquals(3L, result.accounts[1].counter)
+    }
+
+    @Test
+    fun mergeKeepsExistingHotpCounter() {
+        val existing = listOf(
+            VaultAccount(id = "e", issuer = "A", label = "a", secret = secret, type = OtpType.HOTP, counter = 9),
+        )
+        val incoming = listOf(
+            VaultAccount(id = "n", issuer = "A", label = "a", secret = secret, type = OtpType.HOTP, counter = 2),
+        )
+        val result = mergeAccounts(existing, incoming, nowMillis = 5)
+        assertEquals(0, result.imported)
+        assertEquals(1, result.skippedDuplicates)
+        assertEquals(9L, result.accounts.single().counter)
+    }
+
+    @Test
+    fun mergeDedupesHotpOnTypeSecretIssuerLabel() {
+        val existing = listOf(
+            VaultAccount(id = "e", issuer = "A", label = "a", secret = secret, type = OtpType.HOTP, counter = 4),
+        )
+        val incoming = listOf(
+            VaultAccount(id = "n", issuer = " a ", label = "A", secret = secret.lowercase(), type = OtpType.HOTP, counter = 1),
+        )
+        val result = mergeAccounts(existing, incoming, nowMillis = 5)
+        assertEquals(0, result.imported)
+        assertEquals(1, result.skippedDuplicates)
+        assertEquals(4L, result.accounts.single().counter)
     }
 }

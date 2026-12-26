@@ -1,6 +1,6 @@
 # AuthX — Architecture & Plan
 
-**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25**
+**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26**
 **Date:** 2026-12-25
 **Working name:** AuthX (workspace `~/.t3/projects/authx`)
 
@@ -19,7 +19,7 @@ import/export — no backend, no network permission.
 | D1 | Platform | **Fully native Android** — Kotlin + Jetpack Compose, Material 3, `dev.xeroneon.authx`, minSdk 26 / compile+target 36. No Capacitor, no WebView, no PWA. |
 | D2 | Architecture | **Local-only vault.** No server, no account, no sync service. The app ships **no INTERNET permission**; seeds can only leave via a user-initiated export file. |
 | D3 | Crypto at rest | Random 256-bit data key (DEK) encrypts the vault (AES-256-GCM, 128-bit tag, per-save random IV); the DEK is wrapped by a PBKDF2-HMAC-SHA256 passphrase key (210 000 iterations, 16-byte salt) in the vault envelope. Since M3 the same DEK can **also** be wrapped by an Android Keystore AES-256-GCM key that requires user authentication per use (BiometricPrompt `CryptoObject`; biometrics and, on API 30+, device credential) — stored in `filesDir/vault/biometric.json`, bound to the vault's KDF salt. The passphrase remains the portable fallback; changing the passphrase re-wraps the DEK with a new salt and turns biometric unlock off (re-enable in Settings). |
-| D4 | Import / export | QR scan from camera (CameraX + ZXing core), `otpauth://` paste, **Ente Auth import** (encrypted export v1 via Argon2id + libsodium secretstream, or plain-text/HTML `otpauth://` export), and AuthX's own backup file. Export: encrypted backup JSON (own backup passphrase, preferred) + plain `otpauth://` list behind an explicit warning. `otpauth://hotp` links are rejected with a clear message for now (HOTP counter management is deferred). |
+| D4 | Import / export | QR scan from camera (CameraX + ZXing core), `otpauth://` paste, **Ente Auth import** (encrypted export v1 via Argon2id + libsodium secretstream, or plain-text/HTML `otpauth://` export), and AuthX's own backup file. Export: encrypted backup JSON (own backup passphrase, preferred) + plain `otpauth://` list behind an explicit warning. Since M5 `otpauth://hotp` links are supported (a non-negative `counter` is required); plain-text export writes `otpauth://hotp/...&counter=N` for HOTP accounts. |
 | D5 | Open source & distribution | AGPL-3.0 from day 1: Forgejo `xeroneon/authx` + public GitHub mirror. Signed APKs published to public Forgejo `xeroneon/authx-releases`, Obtainium-compatible (tag `android-v<semver>`, asset `authx-native-v<semver>.apk`, versionCode `major*10000+minor*100+patch`). Release builds are R8-minified (`isMinifyEnabled`/`isShrinkResources`; keep rules in `app/proguard-rules.pro`). |
 | D6 | Third-party code | No Google/Play services, no Firebase, no analytics, no network stack (no OkHttp in the app). Only standard AndroidX + Compose + androidx.biometric/fragment (BiometricPrompt) + CameraX (preview/analysis) + ZXing core (QR decode) + BouncyCastle (Argon2id only, for Ente exports). M4's AutofillService and Quick Settings tile use platform APIs only; the manifest declares a launcher `<queries>` intent so app labels can be read for ranking (no `QUERY_ALL_PACKAGES`, no permissions). |
 
@@ -246,9 +246,73 @@ import/export — no backend, no network permission.
     `7472fecd14f8d831bcf4970c52a92c4cbe6fac73dc6b61ca1dc3412bb62697f3`, commit `e877be3`,
     release id 160 on `xeroneon/authx-releases`, verified anonymously; upgrades v0.3.0 in
     place).
-- **Next: backlog** (HOTP accounts, Wear OS companion, iOS client, hardware-backed
-  attestation notes). Any cloud sync remains a new product decision (would add a network
-  permission).
+- **M5 — HOTP accounts (counter-based codes). shipped 2026-12-26.** RFC 4226 support end to end.
+  - **Model** (`core/VaultModels.kt`): `@Serializable enum class OtpType { TOTP("totp"),
+    HOTP("hotp") }`; `VaultAccount` appends `type: OtpType = TOTP` and `counter: Long = 0L`
+    after `createdAt` (both defaulted → pre-M5 encrypted payloads and backups decode as TOTP
+    counter 0 with no migration; payload version stays 1). `isHotp`; `codeAt(epochSeconds)`
+    branches: TOTP unchanged, HOTP = `TotpEngine.hotp(secret, counter, digits, algorithm)`
+    (device clock ignored). `secondsRemainingAt` stays TOTP-only.
+  - **Parser** (`OtpAuthParser`): accepts `otpauth://hotp/...`. `counter` is required and must
+    be a non-negative 64-bit integer (`HOTP link is missing its counter` / `Counter must be
+    a whole number` / `Counter can't be negative`); period is ignored for HOTP (only parsed
+    for totp). `OtpAuthParams.counter: Long = 0` (TOTP links ignore any counter param).
+  - **Export / import / merge** (`core/Imports.kt`): `OtpAuthExporter` writes
+    `otpauth://hotp/...&counter=N` (no `period`; TOTP lines unchanged with `&period=`).
+    `OtpAuthTextParser` (paste, Ente plain text/HTML exports) and `accountFromParams` carry
+    type + counter; `mergeAccounts` dedupe key now includes `type` (same secret as TOTP is a
+    distinct account), case-insensitive on secret/issuer/label; **existing accounts always
+    win**, so re-importing never resets a live HOTP counter.
+  - **UI** (`VaultScreen`, `AccountFormScreen`, `AuthXController`):
+    - Card: HOTP cards show the code with no countdown/progress bar; below the code a
+      `HOTP · Counter N` row and a **Next code** `TextButton` → `controller.advanceHotpCounter(id)`
+      (increments counter by 1, re-encrypts + atomically writes, updates `VaultSession`;
+      no-op at Long.MAX_VALUE or for TOTP). Tapping the card copies the code without
+      incrementing. Live-code recompute keys include `type` + `counter`.
+    - Form (Manual): **Type** `PillToggle("TOTP", "HOTP")` after Secret; HOTP reveals a
+      digits-only **Counter** field (default 0, helper notes counter-based RFC 4226 and
+      Next code). Invalid/empty counter → inline `Counter must be a whole number (0 or more)`.
+      Counter is essential so it's in the main form; Advanced shows Period only for TOTP.
+      Paste-link mode calls `addAccountFromParams` so type/counter survive (previously
+      rebuilt fields via `addAccount`). `addAccount`/`updateAccount` take trailing
+      `type: OtpType = TOTP, counter: Long = 0L` (counter stored only for HOTP).
+  - **Services**: `AutofillResponses.datasetTitle` appends ` · HOTP #N` for HOTP; codes come
+    from `codeAt` (current counter). Autofill/tile/copy **never** advance a counter
+    (Android's autofill API has no dataset-selection callback); the user advances with
+    **Next code** in the app. Tile subtitle appends ` #N` when the first sorted account is HOTP.
+  - **Tests: 134 JVM (+13, FAILED 0):** OtpAuthParserTest +3 (hotp link/counter, totp
+    ignores counter, counter validation incl. Long.MAX_VALUE + ignored period);
+    ImportsTest +5 (hotp export/import round-trip with counter, text parser counts missing
+    counter as skipped, merge separates TOTP/HOTP, keeps existing counter, dedupes
+    case-insensitively); VaultModelsAndFormatTest +2 (RFC 4226 counter 0..9 vectors
+    755224…520489; RFC 6238 SHA1/SHA256/SHA512 8-digit counter-1 vectors 94287082 /
+    46119246 / 90693936); VaultManagerTest +2 (HOTP counter survives reload = 162583 at
+    counter 7; legacy payload without type/counter loads TOTP with 287082); VaultBackupTest
+    +1 (HOTP account round-trips encrypted backup with large counter).
+  - **Emulator E2E (Android 14, release APK, upgrade from v0.4.0):**
+    - Upgrade kept the vault + 3 TOTP accounts. Paste-link add
+      `otpauth://hotp/HOTP%20Co:alice?secret=<RFC>&counter=5` → card `HOTP Co`, `254 676`,
+      `HOTP · Counter 5`; tap **Next code** → `287 922`, `HOTP · Counter 6`; lock/unlock
+      kept counter 6. On-disk vault 1617 B `-rw-------`, grep for the secret and `HOTP`
+      = 0 hits (ciphertext only).
+    - Manual add `Manual HOTP` (RFC secret, HOTP toggle, counter 0) → `755 224`,
+      `HOTP · Counter 0`; edit with emptied counter → inline
+      `Counter must be a whole number (0 or more)`; set counter 9 + save → `520 489`,
+      `HOTP · Counter 9`.
+    - SAF plain-text export → 5 lines: 2 `otpauth://hotp/` lines with `counter=6`/`9` and
+      no `period`, 3 `totp` lines with `period` and no counter (structure checked in Python
+      without printing secrets). SAF re-import of that file → `Nothing new — all 5 accounts
+      already in the vault`; counters stayed 6 and 9.
+    - Autofill (auto-lock set to 1 min, QA target app label "GitHub Test"): popup rows
+      showed GitHub first, ACME Co second, `AuthX · HOTP Co (alice) · HOTP #6` with `287 922`
+      (visible rows of the 5 dataset list) → tapping the HOTP row filled `287922`; counter
+      stayed 6 afterwards; auto-lock restored to Immediately (pref `lock_delay_seconds`=0).
+    - Not exercised: HOTP QR scan on a camera (same parser path as paste; QR decode itself
+      is covered by QrDecoderTest), tile with a HOTP account sorted first, locked-auth
+      autofill with HOTP (same builder as unlocked), real third-party OTP fields.
+  - **Released as Android v0.5.0** — release line added after publish (see below).
+- **Next: backlog** (Wear OS companion, iOS client, hardware-backed attestation notes). Any
+  cloud sync remains a new product decision (would add a network permission).
 
 ### Milestone ladder
 
@@ -256,6 +320,7 @@ import/export — no backend, no network permission.
 - **M2 — QR scan + Ente import + backup.** DONE 2026-12-25 (see above).
 - **M3 — daily-driver polish.** DONE 2026-12-25 (see above).
 - **M4 — optional native integrations.** DONE 2026-12-25 (see above).
+- **M5 — HOTP accounts.** DONE 2026-12-26 (see above).
 - **Backlog:** Wear OS companion, iOS client, hardware-backed attestation notes.
 
 ### Invariants any AuthX change must keep

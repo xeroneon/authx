@@ -124,4 +124,23 @@ class VaultBackupTest {
         val encoded = VaultBackup.encode(VaultPayload(), passphrase, createdAt = 5L, iterations = 12_000)
         assertEquals(emptyList<VaultAccount>(), VaultBackup.decode(encoded, passphrase).accounts)
     }
+
+    @Test
+    fun hotpAccountRoundTripsThroughEncryptedBackup() {
+        val hotp = VaultAccount(
+            id = "h1",
+            issuer = "HOTP Co",
+            label = "alice",
+            secret = "JBSWY3DPEHPK3PXP",
+            type = OtpType.HOTP,
+            counter = 1234567890123L,
+            createdAt = 7L,
+        )
+        val payload = VaultPayload(version = 1, accounts = listOf(hotp))
+        val encoded = VaultBackup.encode(payload, passphrase, createdAt = 1L, iterations = 12_000)
+        val decoded = VaultBackup.decode(encoded, passphrase)
+        assertEquals(payload, decoded)
+        assertEquals(OtpType.HOTP, decoded.accounts.single().type)
+        assertEquals(1234567890123L, decoded.accounts.single().counter)
+    }
 }

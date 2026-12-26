@@ -1,11 +1,11 @@
-# apps/android — native AuthX client (M4)
+# apps/android — native AuthX client (M5)
 
 Kotlin + Jetpack Compose app for AuthX (`dev.xeroneon.authx`). Fully native — no WebView, no
 Capacitor, no network permission (CAMERA + normal USE_BIOMETRIC/USE_FINGERPRINT only). See
 [docs/PLAN.md](../../docs/PLAN.md) for the milestone plan and
 [docs/build-apk.md](../../docs/build-apk.md) for builds and signed releases.
 
-## What exists (M1–M4)
+## What exists (M1–M5)
 
 - **Encrypted vault** at `filesDir/vault/authx.vault`: AES-256-GCM payload encrypted with a
   random 256-bit data key (DEK), DEK wrapped by a PBKDF2-HMAC-SHA256 passphrase key
@@ -38,6 +38,12 @@ Capacitor, no network permission (CAMERA + normal USE_BIOMETRIC/USE_FINGERPRINT 
   (immediately or after the configured grace period; suppressed only while our SAF file
   picker is in front), `allowBackup="false"`, permissions: `CAMERA` (QR) +
   `USE_BIOMETRIC`/`USE_FINGERPRINT` (normal, BiometricPrompt) — no INTERNET, no storage.
+- **HOTP accounts (M5):** `VaultAccount.type: OtpType` (`TOTP`/`HOTP`), `counter: Long`.
+  `codeAt` uses `TotpEngine.hotp` for HOTP; parser accepts `otpauth://hotp/…&counter=N`
+  (required non-negative counter); exporter emits `counter=` for HOTP; merge is type-aware
+  and never resets an existing counter. Cards show `HOTP · Counter N` + **Next code**
+  (advances + saves); form has Type TOTP/HOTP and a Counter field; autofill rows carry
+  `· HOTP #N` (no auto-increment — advance in the app).
 - **AutofillService** (`autofill/`): offers TOTP codes for OTP fields in other apps — one
   dataset per account (ranked by the requesting app's label via a launcher `<queries>`
   declaration) when the vault is unlocked in the running app, or an "Unlock AuthX" dataset
@@ -97,11 +103,12 @@ flock /tmp/orb-gradle.lock ./gradlew --no-daemon :app:assembleDebug
 # release is R8-minified (app/proguard-rules.pro) — see docs/build-apk.md
 ```
 
-JVM tests: 121 (RFC 4226/6238 vectors, vault crypto round-trip + tamper detection, vault file
-lifecycle + passphrase change + DEK unlock, otpauth parser, models/format, backup
-round-trip/tamper, Ente export fixtures from libsodium/PyNaCl, text import/export + merge,
-QR decode of generated QR images, search/folder filtering, issuer badges, biometric blob
-codec, OTP field detection + account ranking).
+JVM tests: 134 (RFC 4226 HOTP + RFC 6238 TOTP vectors, vault crypto round-trip + tamper
+detection, vault file lifecycle + passphrase change + DEK unlock, otpauth parser incl. HOTP
+counter validation, models/format, backup round-trip/tamper incl. HOTP, Ente export
+fixtures from libsodium/PyNaCl, text import/export + type-aware merge, QR decode of
+generated QR images, search/folder filtering, issuer badges, biometric blob codec, OTP
+field detection + account ranking).
 
 Note: the manifest also registers `AutofillAuthActivity`, `AuthxAutofillService`
 (`BIND_AUTOFILL_SERVICE`) and `AuthxTileService` (`BIND_QUICK_SETTINGS_TILE`); these add no
