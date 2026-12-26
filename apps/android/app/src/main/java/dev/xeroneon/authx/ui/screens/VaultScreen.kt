@@ -1,6 +1,12 @@
 package dev.xeroneon.authx.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,8 +26,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +45,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -58,6 +69,8 @@ import dev.xeroneon.authx.ui.components.GlyphButton
 import dev.xeroneon.authx.ui.components.GlyphKind
 import dev.xeroneon.authx.ui.components.IssuerBadgeTile
 import dev.xeroneon.authx.ui.components.VaultMark
+import dev.xeroneon.authx.ui.components.authxFieldColors
+import dev.xeroneon.authx.ui.theme.vaultBackground
 import kotlinx.coroutines.delay
 
 @Composable
@@ -90,22 +103,38 @@ fun VaultScreen(controller: AuthXController) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .vaultBackground(),
     ) {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 4.dp),
+                    .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                VaultMark(Modifier.size(30.dp))
-                Text(
-                    text = "AuthX",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(start = 10.dp).weight(1f),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    VaultMark(Modifier.size(24.dp))
+                }
+                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                    Text(
+                        text = "AuthX",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        text = "${allAccounts.size} account${if (allAccounts.size == 1) "" else "s"} · unlocked",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 1.dp),
+                    )
+                }
                 GlyphButton(
                     kind = GlyphKind.More,
                     contentDescription = "Settings",
@@ -130,32 +159,52 @@ fun VaultScreen(controller: AuthXController) {
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    VaultMark(Modifier.size(56.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(104.dp)
+                            .clip(RoundedCornerShape(34.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), RoundedCornerShape(34.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        VaultMark(Modifier.size(56.dp))
+                    }
                     Text(
                         text = "No accounts yet",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(top = 16.dp),
+                        modifier = Modifier.padding(top = 22.dp),
                     )
                     Text(
-                        text = "Tap + to add your first account — paste a Base32 secret or an otpauth:// link.",
+                        text = "Add your first account — paste a Base32 secret or an otpauth:// link.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 8.dp),
                     )
+                    Button(
+                        onClick = { controller.openAdd() },
+                        shape = RoundedCornerShape(18.dp),
+                        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 0.dp),
+                        modifier = Modifier.padding(top = 22.dp).height(50.dp),
+                    ) {
+                        Glyph(GlyphKind.Plus, tint = MaterialTheme.colorScheme.onPrimary, size = 18.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Add account")
+                    }
                 }
             } else {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    placeholder = { Text("Search accounts") },
+                    placeholder = { Text("Search accounts", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                     leadingIcon = {
-                        Glyph(GlyphKind.Search, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp)
+                        Glyph(GlyphKind.Search, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 19.dp)
                     },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 2.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = authxFieldColors(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp),
                 )
                 if (folders.isNotEmpty()) {
                     FolderChips(folders = folders, selected = activeFolder, onSelect = { selectedFolder = it })
@@ -178,22 +227,29 @@ fun VaultScreen(controller: AuthXController) {
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 112.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(visible, key = { it.id }) { account ->
                             val epoch = if (account.isHotp) 0L else nowMillis / 1000
-                            val code = remember(epoch, account.id, account.secret, account.algorithm, account.digits, account.period, account.type, account.counter) {
+                            val code = remember(
+                                epoch, account.id, account.secret, account.algorithm,
+                                account.digits, account.period, account.type, account.counter,
+                            ) {
                                 runCatching { account.codeAt(epoch) }.getOrDefault("------")
                             }
                             val periodMs = account.period.toLong().coerceAtLeast(1) * 1000L
-                            val remainingMs = periodMs - (nowMillis % periodMs)
-                            val progress = (remainingMs.toFloat() / periodMs.toFloat()).coerceIn(0f, 1f)
-                            val secondsLeft = ((remainingMs + 999) / 1000).toInt()
+                            val secondsLeft = if (account.isHotp) {
+                                0
+                            } else {
+                                (((periodMs - nowMillis % periodMs) + 999) / 1000).toInt()
+                            }
+                            val periodIndex = if (account.isHotp) 0L else nowMillis / periodMs
                             AccountCard(
                                 account = account,
                                 code = code,
-                                progress = progress,
+                                periodMs = periodMs,
+                                periodIndex = periodIndex,
                                 secondsLeft = secondsLeft,
                                 copied = copiedId == account.id,
                                 onClick = {
@@ -211,6 +267,7 @@ fun VaultScreen(controller: AuthXController) {
 
         FloatingActionButton(
             onClick = { controller.openAdd() },
+            shape = RoundedCornerShape(20.dp),
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier
@@ -227,15 +284,16 @@ fun VaultScreen(controller: AuthXController) {
 @Composable
 private fun AutoTimeWarning() {
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 6.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.error.copy(alpha = 0.10f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.30f)),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 4.dp),
     ) {
         Text(
             text = "Automatic date & time is off — codes may be wrong if this device's clock drifts.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
         )
     }
 }
@@ -247,7 +305,7 @@ private fun FolderChips(folders: List<String>, selected: String?, onSelect: (Str
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(top = 2.dp, bottom = 2.dp),
+            .padding(top = 8.dp, bottom = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         FolderChip(label = "All", selected = selected == null, onClick = { onSelect(null) })
@@ -265,16 +323,83 @@ private fun FolderChips(folders: List<String>, selected: String?, onSelect: (Str
 private fun FolderChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(50),
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
+    }
+}
+
+@Composable
+private fun StatusPill(text: String, emphasized: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = if (emphasized) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        },
+        contentColor = if (emphasized) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
+    }
+}
+
+/**
+ * Smooth per-card TOTP drain line. A linear [Animatable] runs from the current remaining
+ * fraction to 0 over exactly the remaining milliseconds (restarting at each period boundary
+ * driven by [periodIndex]), so the bar glides at display refresh rate instead of jumping in
+ * 200 ms steps.
+ */
+@Composable
+private fun TotpProgressRail(periodMs: Long, periodIndex: Long) {
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(periodIndex, periodMs) {
+        val now = System.currentTimeMillis()
+        val remaining = (periodMs - (now % periodMs)).coerceIn(1L, periodMs)
+        progress.snapTo(remaining.toFloat() / periodMs.toFloat())
+        progress.animateTo(
+            targetValue = 0f,
+            animationSpec = tween(durationMillis = remaining.toInt().coerceAtLeast(1), easing = LinearEasing),
+        )
+    }
+    val accent = MaterialTheme.colorScheme.primary
+    val accentSoft = accent.copy(alpha = 0.42f)
+    val track = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+    Canvas(Modifier.fillMaxWidth().height(5.dp)) {
+        val radius = CornerRadius(size.height / 2f, size.height / 2f)
+        val fullWidth = size.width
+        drawRoundRect(color = track, cornerRadius = radius)
+        val fraction = progress.value.coerceIn(0f, 1f)
+        if (fraction > 0.001f) {
+            val w = (fullWidth * fraction).coerceAtLeast(size.height)
+            drawRoundRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(accent, accentSoft, accentSoft),
+                    startX = 0f,
+                    endX = fullWidth,
+                ),
+                topLeft = Offset.Zero,
+                size = Size(w, size.height),
+                cornerRadius = radius,
+            )
+        }
     }
 }
 
@@ -282,7 +407,8 @@ private fun FolderChip(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun AccountCard(
     account: VaultAccount,
     code: String,
-    progress: Float,
+    periodMs: Long,
+    periodIndex: Long,
     secondsLeft: Int,
     copied: Boolean,
     onClick: () -> Unit,
@@ -298,13 +424,14 @@ private fun AccountCard(
     }
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 14.dp, bottom = 15.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IssuerBadgeTile(badge = badge, size = 40.dp)
+                IssuerBadgeTile(badge = badge, size = 44.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -321,6 +448,7 @@ private fun AccountCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 1.dp),
                         )
                     }
                 }
@@ -331,63 +459,49 @@ private fun AccountCard(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(start = 2.dp, end = 6.dp, top = 14.dp),
+            ) {
                 Text(
                     text = CodeFormat.format(code),
-                    style = MaterialTheme.typography.headlineSmall.copy(
+                    style = MaterialTheme.typography.headlineMedium.copy(
                         fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 2.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.5.sp,
                     ),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f).padding(start = 4.dp),
+                    color = if (copied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
                 )
                 if (copied) {
-                    Text(
-                        text = "Copied",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(end = 10.dp),
-                    )
+                    StatusPill(text = "Copied", emphasized = true)
                 } else if (!account.isHotp) {
-                    Text(
-                        text = "${secondsLeft}s",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(end = 10.dp),
-                    )
+                    StatusPill(text = "${secondsLeft}s", emphasized = false)
                 }
             }
             if (account.isHotp) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 10.dp),
                 ) {
-                    Text(
-                        text = "HOTP · Counter ${account.counter}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
+                    StatusPill(text = "HOTP · Counter ${account.counter}", emphasized = false)
+                    Spacer(Modifier.weight(1f))
                     TextButton(
                         onClick = onNextCode,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.textButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            contentColor = MaterialTheme.colorScheme.primary,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                        modifier = Modifier.height(34.dp),
                     ) {
-                        Text("Next code")
+                        Text("Next code", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             } else {
-                Spacer(Modifier.height(8.dp))
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 4.dp, end = 10.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                )
+                Spacer(Modifier.height(12.dp))
+                TotpProgressRail(periodMs = periodMs, periodIndex = periodIndex)
             }
         }
     }

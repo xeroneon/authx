@@ -47,5 +47,11 @@ M1–M3 shipped:
   supporting devices (TEE/software fallback); Settings → Security shows the Keystore
   backing the OS reports for the key. Attestation scope and limits are documented in
   [SECURITY.md](SECURITY.md).
+- **Visual refresh (M7):** offline bundled brand glyphs for ~48 services (GitHub, Google,
+  Gmail, Microsoft/Outlook, Apple, Amazon/AWS, Discord, Slack, Proton, Cloudflare, PayPal,
+  Bitwarden, OpenAI, Notion, …) with monogram fallback for everything else; smoother TOTP
+  drain bar (frame-rate linear animation instead of 200 ms steps); redesigned vault, unlock,
+  setup, settings and form screens with a deeper ink/porcelain palette and gradient
+  backdrop. Glyph attribution in [CREDITS.md](CREDITS.md).
 
 Backlog: none open — see [docs/PLAN.md](docs/PLAN.md).

@@ -1,6 +1,7 @@
 package dev.xeroneon.authx.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -90,5 +91,32 @@ class IssuerBadgesTest {
         }
         // 20 curated colors and 20 rules — every curated index is reachable.
         assertEquals(20, IssuerBadges.PALETTE_SIZE)
+    }
+
+    @Test
+    fun knownServicesGetBundledBrandGlyphs() {
+        assertEquals("github", IssuerBadges.badgeFor("GitHub").brand)
+        assertEquals("google", IssuerBadges.badgeFor("My Google Account").brand)
+        assertEquals("gmail", IssuerBadges.badgeFor("Gmail").brand)
+        assertEquals("microsoftoutlook", IssuerBadges.badgeFor("Microsoft Outlook").brand)
+        assertEquals("microsoft", IssuerBadges.badgeFor("Microsoft").brand)
+        assertEquals("amazonwebservices", IssuerBadges.badgeFor("Amazon Web Services").brand)
+        assertEquals("amazon", IssuerBadges.badgeFor("Amazon").brand)
+        assertEquals("x", IssuerBadges.badgeFor("Accounts - X").brand)
+        assertEquals("discord", IssuerBadges.badgeFor("Discord").brand)
+        assertEquals("openai", IssuerBadges.badgeFor("OpenAI").brand)
+        assertEquals("github", IssuerBadges.badgeFor("", "github:octocat").brand)
+        // Unknown issuers and near-misses (Xero is not X) keep the monogram fallback.
+        assertNull(IssuerBadges.badgeFor("Some Random Bank").brand)
+        assertNull(IssuerBadges.badgeFor("Xero").brand)
+        assertNull(IssuerBadges.brandFor(""))
+        assertEquals("pinterest", IssuerBadges.badgeFor("Pinterest").brand)
+        assertEquals("zoom", IssuerBadges.badgeFor("Zoom").brand)
+        assertEquals("notion", IssuerBadges.badgeFor("Notion").brand)
+        // Brand rules keep the curated palette indices.
+        assertEquals(1, IssuerBadges.colorIndexFor("GitHub"))
+        assertEquals(4, IssuerBadges.colorIndexFor("AWS"))
+        assertEquals(2, IssuerBadges.colorIndexFor("Microsoft 365"))
+        assertEquals(0, IssuerBadges.colorIndexFor("YouTube"))
     }
 }

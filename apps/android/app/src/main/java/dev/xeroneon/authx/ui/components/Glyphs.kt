@@ -1,11 +1,17 @@
 package dev.xeroneon.authx.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -179,7 +185,7 @@ fun Glyph(
     }
 }
 
-/** 48dp touch-target icon button wrapping a [Glyph]. */
+/** 48dp touch-target icon button wrapping a [Glyph], on a soft tonal disc by default. */
 @Composable
 fun GlyphButton(
     kind: GlyphKind,
@@ -188,12 +194,24 @@ fun GlyphButton(
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
     enabled: Boolean = true,
+    tonal: Boolean = true,
 ) {
     IconButton(onClick = onClick, modifier = modifier, enabled = enabled) {
-        Glyph(
-            kind = kind,
-            tint = if (enabled) tint else tint.copy(alpha = 0.4f),
-            modifier = Modifier.semantics { this.contentDescription = contentDescription },
-        )
+        val disc = when {
+            !tonal -> Color.Transparent
+            enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
+        }
+        Box(
+            modifier = Modifier.size(36.dp).clip(CircleShape).background(disc),
+            contentAlignment = Alignment.Center,
+        ) {
+            Glyph(
+                kind = kind,
+                tint = if (enabled) tint else tint.copy(alpha = 0.4f),
+                size = 20.dp,
+                modifier = Modifier.semantics { this.contentDescription = contentDescription },
+            )
+        }
     }
 }

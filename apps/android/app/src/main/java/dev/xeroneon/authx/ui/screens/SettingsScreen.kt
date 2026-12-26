@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -41,6 +42,7 @@ import dev.xeroneon.authx.ui.components.GlyphButton
 import dev.xeroneon.authx.ui.components.GlyphKind
 import dev.xeroneon.authx.ui.components.PasswordField
 import dev.xeroneon.authx.ui.components.PillToggle
+import dev.xeroneon.authx.ui.theme.vaultBackground
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -116,19 +118,19 @@ fun SettingsScreen(controller: AuthXController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .vaultBackground()
             .systemBarsPadding(),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 10.dp, top = 8.dp, bottom = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 10.dp, top = 10.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GlyphButton(GlyphKind.Back, "Back", onClick = { controller.closeSettings() })
             Text(
                 text = "Settings",
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(start = 2.dp),
+                modifier = Modifier.padding(start = 6.dp),
             )
         }
 
@@ -443,9 +445,11 @@ fun SettingsScreen(controller: AuthXController) {
 
 @Composable
 private fun NoticeCard(text: String, isError: Boolean) {
+    val tint = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (isError) MaterialTheme.colorScheme.error.copy(alpha = 0.14f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+        shape = RoundedCornerShape(16.dp),
+        color = tint.copy(alpha = 0.11f),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.32f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(
@@ -461,9 +465,9 @@ private fun NoticeCard(text: String, isError: Boolean) {
 private fun SectionLabel(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 10.dp, start = 4.dp),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 14.dp, start = 4.dp, bottom = 2.dp),
     )
 }
 
@@ -477,8 +481,9 @@ private fun ActionRow(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -496,8 +501,9 @@ private fun ActionRow(
 @Composable
 private fun InfoRow(title: String, subtitle: String) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.70f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {

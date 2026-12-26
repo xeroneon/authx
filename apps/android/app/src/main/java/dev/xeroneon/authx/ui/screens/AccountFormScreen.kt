@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -46,6 +47,8 @@ import dev.xeroneon.authx.ui.components.Glyph
 import dev.xeroneon.authx.ui.components.GlyphButton
 import dev.xeroneon.authx.ui.components.GlyphKind
 import dev.xeroneon.authx.ui.components.PillToggle
+import dev.xeroneon.authx.ui.components.authxFieldColors
+import dev.xeroneon.authx.ui.theme.vaultBackground
 
 private enum class FormMode { Manual, PasteLink }
 
@@ -114,7 +117,7 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .vaultBackground()
             .systemBarsPadding()
             .imePadding(),
     ) {
@@ -129,9 +132,9 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
             )
             Text(
                 text = if (editing) "Edit account" else "Add account",
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(start = 2.dp).weight(1f),
+                modifier = Modifier.padding(start = 4.dp).weight(1f),
             )
             if (editing && account != null) {
                 GlyphButton(
@@ -154,13 +157,14 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                 OutlinedButton(
                     onClick = { controller.openScanner() },
                     enabled = !controller.busy,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
                 ) {
                     Glyph(GlyphKind.Scan, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(8.dp))
                     Text("Scan QR code")
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 PillToggle(
                     options = listOf("Manual", "Paste link"),
                     selectedIndex = if (mode == FormMode.Manual) 0 else 1,
@@ -180,6 +184,8 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                     singleLine = true,
                     enabled = !controller.busy,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = authxFieldColors(),
                     modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
                 )
                 OutlinedTextField(
@@ -189,6 +195,8 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                     singleLine = true,
                     enabled = !controller.busy,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = authxFieldColors(),
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 )
                 OutlinedTextField(
@@ -198,6 +206,8 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                     singleLine = true,
                     enabled = !controller.busy,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = authxFieldColors(),
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 )
                 OutlinedTextField(
@@ -207,6 +217,8 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                     singleLine = true,
                     enabled = !controller.busy,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = authxFieldColors(),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Ascii,
                         capitalization = KeyboardCapitalization.Characters,
@@ -240,6 +252,8 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                         enabled = !controller.busy,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { submitManual() }),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = authxFieldColors(),
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                     )
                     Text(
@@ -307,6 +321,7 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                 Button(
                     onClick = { submitManual() },
                     enabled = !controller.busy,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().padding(top = 18.dp).height(52.dp),
                 ) {
                     Text(if (editing) "Save changes" else "Save account")
@@ -320,6 +335,8 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submitLink() }),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = authxFieldColors(),
                     modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(128.dp),
                 )
                 Text(
@@ -340,6 +357,7 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                 Button(
                     onClick = { submitLink() },
                     enabled = !controller.busy && linkText.isNotBlank(),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().padding(top = 18.dp).height(52.dp),
                 ) {
                     Text("Import account")

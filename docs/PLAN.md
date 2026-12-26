@@ -1,6 +1,6 @@
 # AuthX — Architecture & Plan
 
-**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26** · **M6 shipped 2026-12-26**
+**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26** · **M6 shipped 2026-12-26** · **M7 shipped 2026-12-26**
 **Date:** 2026-12-25
 **Working name:** AuthX (workspace `~/.t3/projects/authx`)
 
@@ -21,7 +21,7 @@ import/export — no backend, no network permission.
 | D3 | Crypto at rest | Random 256-bit data key (DEK) encrypts the vault (AES-256-GCM, 128-bit tag, per-save random IV); the DEK is wrapped by a PBKDF2-HMAC-SHA256 passphrase key (210 000 iterations, 16-byte salt) in the vault envelope. Since M3 the same DEK can **also** be wrapped by an Android Keystore AES-256-GCM key that requires user authentication per use (BiometricPrompt `CryptoObject`; biometrics and, on API 30+, device credential) — stored in `filesDir/vault/biometric.json`, bound to the vault's KDF salt. The passphrase remains the portable fallback; changing the passphrase re-wraps the DEK with a new salt and turns biometric unlock off (re-enable in Settings). Since M6 the Keystore key is requested in StrongBox on API 28+ devices that advertise it (falling back to TEE/software), and Settings reports the key's backing from `KeyInfo` (see `SECURITY.md`). |
 | D4 | Import / export | QR scan from camera (CameraX + ZXing core), `otpauth://` paste, **Ente Auth import** (encrypted export v1 via Argon2id + libsodium secretstream, or plain-text/HTML `otpauth://` export), and AuthX's own backup file. Export: encrypted backup JSON (own backup passphrase, preferred) + plain `otpauth://` list behind an explicit warning. Since M5 `otpauth://hotp` links are supported (a non-negative `counter` is required); plain-text export writes `otpauth://hotp/...&counter=N` for HOTP accounts. |
 | D5 | Open source & distribution | AGPL-3.0 from day 1: Forgejo `xeroneon/authx` + public GitHub mirror. Signed APKs published to public Forgejo `xeroneon/authx-releases`, Obtainium-compatible (tag `android-v<semver>`, asset `authx-native-v<semver>.apk`, versionCode `major*10000+minor*100+patch`). Release builds are R8-minified (`isMinifyEnabled`/`isShrinkResources`; keep rules in `app/proguard-rules.pro`). |
-| D6 | Third-party code | No Google/Play services, no Firebase, no analytics, no network stack (no OkHttp in the app). Only standard AndroidX + Compose + androidx.biometric/fragment (BiometricPrompt) + CameraX (preview/analysis) + ZXing core (QR decode) + BouncyCastle (Argon2id only, for Ente exports). M4's AutofillService and Quick Settings tile use platform APIs only; the manifest declares a launcher `<queries>` intent so app labels can be read for ranking (no `QUERY_ALL_PACKAGES`, no permissions). |
+| D6 | Third-party code | No Google/Play services, no Firebase, no analytics, no network stack (no OkHttp in the app). Only standard AndroidX + Compose + androidx.biometric/fragment (BiometricPrompt) + CameraX (preview/analysis) + ZXing core (QR decode) + BouncyCastle (Argon2id only, for Ente exports). M4's AutofillService and Quick Settings tile use platform APIs only; the manifest declares a launcher `<queries>` intent so app labels can be read for ranking (no `QUERY_ALL_PACKAGES`, no permissions). M7 bundles service brand glyph path data from Simple Icons (CC0-1.0) in `ui/theme/BrandGlyphs.kt` — compiled in, no runtime fetch (attribution in `CREDITS.md`). |
 
 ### Build status
 
@@ -361,6 +361,57 @@ import/export — no backend, no network permission.
     `984c07dcb2e859ef1dbc9a3aa395b3f992d80c4629236375e6cfe31e7f4997eb`, commit `923f73a`,
     release id 166 on `xeroneon/authx-releases`, verified anonymously; upgrades v0.5.0 in
     place).
+- **M7 — visual refresh: brand icons, smooth progress bar, modern design. shipped 2026-12-26.**
+  - **Bundled brand glyphs (offline).** `ui/theme/BrandGlyphs.kt` (38 KB generated table)
+    carries Simple Icons v16.41.0 (CC0-1.0) 24×24 path data + brand tile colors for 48
+    services (google/gmail/youtube, github/gitlab/bitbucket, microsoft/outlook, apple,
+    amazon/aws, discord, instagram/whatsapp/facebook, dropbox, reddit, steam, twitch, x,
+    proton, cloudflare, paypal, binance, coinbase, slack, openai, netlify, spotify, netflix,
+    pinterest, npm, snapchat, bitwarden, 1password, digitalocean, heroku, vercel, notion,
+    docker, zoom, jira, atlassian, okta, auth0, linkedin, telegram, signal). Attribution in
+    new `CREDITS.md`. Nothing fetched at runtime; still no INTERNET permission.
+    `IssuerBadge(brand: String? = null)` + `IssuerBadges.badgeFor/brandFor`; rules extended
+    (gmail/youtube/outlook/aws split out, 28 extra services) while keeping the original 20
+    palette indices and `PALETTE_SIZE` (existing color tests unchanged).
+    `IssuerBadgeTile` draws the glyph from a cached `ImageVector`
+    (`PathParser().parsePathString(path).toNodes()` → `ImageVector.Builder`, `Image` with
+    `ColorFilter.tint`), ink by tile luminance, subtle border on near-black tiles; monogram
+    fallback for unknown issuers.
+  - **Smooth TOTP bar.** `VaultScreen.TotpProgressRail(periodMs, periodIndex)`: per-card
+    `Animatable(1f)` snaps to the true remaining fraction and linearly `tween`s to 0 over the
+    remaining milliseconds, restarted at the period boundary from the 200 ms ticker. Canvas
+    reads the animatable inside the draw scope (draw invalidation per frame, no per-frame
+    recomposition), draws a 5 dp rounded track + gradient fill (fixed full-width gradient,
+    strong teal → soft tail). Replaces `LinearProgressIndicator` stepped on the 200 ms tick.
+  - **Design pass.** Tokens: deeper ink dark (`bgDark #070E14`, `surfaceDark #0F1A22`,
+    `surfaceContainer`, `outlineSoft`) and cool porcelain light (`#F2F7F8` / white), teal
+    accent; `AuthXTheme` custom typography weights and rounded `Shapes`
+    (12/16/20/26/32 dp), full M3 surface/outline roles. `Modifier.vaultBackground()`: vertical
+    wash + radial teal glow top-right (+ faint cyan glint bottom-left in dark). Reworked:
+    `VaultScreen` (emblem header + “N accounts · unlocked”, filled rounded search, capsule
+    folder chips, 24 dp bordered cards, 44 dp brand tile, 28 sp monospace code hero,
+    `StatusPill` timer/Copied, HOTP counter pill + filled tonal “Next code”, tonal circular
+    icon buttons, rounded FAB, richer empty state), `UnlockScreen`/`SetupScreen` (hero tile
+    + bordered form card + rounded fields/buttons), `SettingsScreen` (vaultBackground, 20 dp
+    bordered rows, teal section labels, notice cards with border), `AccountFormScreen`
+    (filled rounded fields via `authxFieldColors()`, segmented `PillToggle` with selected
+    primary pill, shaped buttons), `Controls.kt` (`IssuerBadgeTile`, tonal `GlyphButton`
+    circle, gradient `VaultMark`, `authxFieldColors()`), scanner permission button shape.
+    All QA strings preserved (`Lock vault`, `Settings`, `Search accounts`, `Next code`,
+    `HOTP · Counter N`, etc.).
+  - Tests: **140 JVM** (+1 IssuerBadgesTest brand assertions incl. near-miss Xero/null and
+    pinterest/zoom/notion slugs; +2 `BrandGlyphsTest`: every curated service has a bundled
+    glyph, all paths are non-trivial `M`-starting SVG data; FAILED 0).
+  - Emulator QA (Android 14): a temporary QA-only build with `FLAG_SECURE` disabled took
+    light/dark screenshots (scratch `shots/01..09`) — pixel checks confirmed GitHub tile
+    `#24292F` + white glyph, ACME palette tile purple with “AC” monogram, teal FAB with white
+    plus, dark surface/bg `#0E1920`/`#050B10` with `#2DD4BF` accents; tesseract OCR + bounds
+    check showed no clipped labels on vault/unlock/settings/add in light mode; 6 rapid
+    `screencap`s showed the progress bar edge advancing continuously (x ≈ 964 → 774 → 590 →
+    492; screencap itself costs ~2 s on this emulator). `FLAG_SECURE` was then restored for
+    the release build. Vision-analyze was unavailable (OpenRouter ZDR guardrail), so visual
+    review used pixel/OCR probes instead of a model's eyes.
+  - **Released as Android v0.7.0** — release line added below after publish.
 - **Next: backlog** (none open — the hardware-backed attestation notes shipped in M6). Any
   cloud sync remains a new product decision (would add a network permission).
 
@@ -372,6 +423,7 @@ import/export — no backend, no network permission.
 - **M4 — optional native integrations.** DONE 2026-12-25 (see above).
 - **M5 — HOTP accounts.** DONE 2026-12-26 (see above).
 - **M6 — hardware-backed key protection & attestation notes.** DONE 2026-12-26 (see above).
+- **M7 — visual refresh: brand icons, smooth progress, modern design.** DONE 2026-12-26 (see above).
 - **Backlog:** none open. Cloud sync remains a new product decision (would add a network
   permission).
 - **Dropped from scope (owner decision, 2026-12-26):** Wear OS companion and iOS client.

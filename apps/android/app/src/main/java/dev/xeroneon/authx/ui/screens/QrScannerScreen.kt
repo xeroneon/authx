@@ -121,6 +121,7 @@ fun QrScannerScreen(controller: AuthXController) {
                 )
                 Button(
                     onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.padding(top = 22.dp).fillMaxWidth().height(52.dp),
                 ) { Text("Allow camera") }
                 Text(
