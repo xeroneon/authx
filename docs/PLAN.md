@@ -411,7 +411,11 @@ import/export — no backend, no network permission.
     492; screencap itself costs ~2 s on this emulator). `FLAG_SECURE` was then restored for
     the release build. Vision-analyze was unavailable (OpenRouter ZDR guardrail), so visual
     review used pixel/OCR probes instead of a model's eyes.
-  - **Released as Android v0.7.0** — release line added below after publish.
+  - **Released as Android v0.7.0** (`android-v0.7.0`, asset `authx-native-v0.7.0.apk`,
+    3,628,288 B, SHA-256
+    `d1171c2658286c934faf6bf50bd745196a41ff14403f23ffba55646dccc9be8c`, commit `9a61a1d`,
+    release id 172 on `xeroneon/authx-releases`, verified anonymously; final APK restores
+    `FLAG_SECURE` (screencap 0 bytes) and upgrades v0.6.0 keeping the vault).
 - **Next: backlog** (none open — the hardware-backed attestation notes shipped in M6). Any
   cloud sync remains a new product decision (would add a network permission).
 
