@@ -1,0 +1,20 @@
+# Gradle / Android
+apps/android/.gradle/
+apps/android/.kotlin/
+apps/android/local.properties
+apps/android/**/build/
+*.iml
+.gradle/
+.kotlin/
+
+# IDE / OS
+.idea/
+.DS_Store
+
+# Repo-local state
+.hermes/
+.data/
+*.log
+.env
+.env.*
+!.env.example
