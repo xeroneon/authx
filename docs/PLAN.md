@@ -45,8 +45,14 @@ import/export — no backend, no network permission.
   **auto-lock on app stop** (background/screen off wipes the DEK from memory); `FLAG_SECURE`
   blocks screenshots/screen recording. No new permissions (still no INTERNET/CAMERA).
   JVM tests: 52 total (7 TOTP + 11 vault crypto + 8 vault manager + 18 otpauth parser +
-  8 models/format). UI not exercised on a device/emulator on the build host — flagged as
-  manual QA.
+  8 models/format). E2E verified on an Android 14 (API 34) emulator: vault create, both
+  accounts' codes matched an independent TOTP computation, tap-to-copy (clipboard content
+  pasted back), `otpauth://` link import, edit, delete with confirm, lock, wrong-passphrase
+  error, auto-lock on background; on-device vault file inspected (ciphertext only, no
+  plaintext secret/issuer). **Released as Android v0.1.0** (`android-v0.1.0`, asset
+  `authx-native-v0.1.0.apk`, 7,429,371 B, SHA-256
+  `2aa299eafc88173043177ace077d641373668cfc49961e8ef865297713d626ae`, commit `8fce8ef`,
+  release id 150 on `xeroneon/authx-releases`, verified anonymously).
 - **Next: M2 — QR scan + Ente import + encrypted backup** (CameraX + ZXing, CAMERA
   permission, encrypted export/restore, plaintext export behind confirm).
 
