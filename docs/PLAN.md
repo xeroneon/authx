@@ -310,7 +310,11 @@ import/export — no backend, no network permission.
     - Not exercised: HOTP QR scan on a camera (same parser path as paste; QR decode itself
       is covered by QrDecoderTest), tile with a HOTP account sorted first, locked-auth
       autofill with HOTP (same builder as unlocked), real third-party OTP fields.
-  - **Released as Android v0.5.0** — release line added after publish (see below).
+  - **Released as Android v0.5.0** (`android-v0.5.0`, asset `authx-native-v0.5.0.apk`,
+    3,573,112 B, SHA-256
+    `9da623c27ba9d08a1e8ed46cc94140ab046faa4713efc2c23194be7db4723856`, commit `9cf0d53`,
+    release id 164 on `xeroneon/authx-releases`, verified anonymously; upgrades v0.4.0 in
+    place).
 - **Next: backlog** (Wear OS companion, iOS client, hardware-backed attestation notes). Any
   cloud sync remains a new product decision (would add a network permission).
 
