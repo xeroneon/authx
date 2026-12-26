@@ -5,6 +5,8 @@ import androidx.compose.runtime.LaunchedEffect
 import dev.xeroneon.authx.AppScreen
 import dev.xeroneon.authx.AuthXController
 import dev.xeroneon.authx.ui.screens.AccountFormScreen
+import dev.xeroneon.authx.ui.screens.QrScannerScreen
+import dev.xeroneon.authx.ui.screens.SettingsScreen
 import dev.xeroneon.authx.ui.screens.SetupScreen
 import dev.xeroneon.authx.ui.screens.UnlockScreen
 import dev.xeroneon.authx.ui.screens.VaultScreen
@@ -25,5 +27,7 @@ fun AuthXApp(controller: AuthXController) {
                 AccountFormScreen(controller, account = account)
             }
         }
+        AppScreen.Settings -> SettingsScreen(controller)
+        AppScreen.ScanQr -> QrScannerScreen(controller)
     }
 }

@@ -38,6 +38,15 @@ Version identity is injected at build time with `-PversionCode` / `-PversionName
 
 ## 3. Build + test
 
+Release builds are **R8-minified** (`isMinifyEnabled = true`, `isShrinkResources = true`,
+rules in `apps/android/app/proguard-rules.pro` — keeps our `@Serializable` models and
+generated serializers, silences optional BouncyCastle deps). This shrinks BouncyCastle /
+CameraX / ZXing dramatically (v0.2.0 APK is ~3.3 MB vs 7.4 MB unminified in v0.1.0). If a
+release build ever crashes at runtime with a serialization or reflection error, check the
+keep rules first, and remember the very first release that enabled R8 (v0.2.0) was exercised
+end-to-end on an Android 14 emulator (vault unlock, backup export/import, Ente import, QR
+scanner permission flow).
+
 ```bash
 cd apps/android
 export ANDROID_HOME="$HOME/android-sdk" JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
@@ -67,8 +76,9 @@ APK=apps/android/app/build/outputs/apk/release/app-release.apk
 ~/android-sdk/build-tools/36.0.0/aapt2 dump badging "$APK" | head -4
 ~/android-sdk/build-tools/36.0.0/apksigner verify --print-certs "$APK"
 sha256sum "$APK"
-~/android-sdk/build-tools/36.0.0/aapt2 dump permissions "$APK"   # expect: no INTERNET / no runtime permissions
-# (only androidx's self-scoped dev.xeroneon.authx.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION appears)
+~/android-sdk/build-tools/36.0.0/aapt2 dump permissions "$APK"
+# expect: android.permission.CAMERA + androidx's self-scoped
+# dev.xeroneon.authx.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION — never INTERNET or storage.
 ```
 
 ## 4. Release channel & publishing

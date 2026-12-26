@@ -92,6 +92,12 @@ fun VaultScreen(controller: AuthXController) {
                     modifier = Modifier.padding(start = 10.dp).weight(1f),
                 )
                 GlyphButton(
+                    kind = GlyphKind.More,
+                    contentDescription = "Settings",
+                    onClick = { controller.openSettings() },
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                GlyphButton(
                     kind = GlyphKind.Lock,
                     contentDescription = "Lock vault",
                     onClick = { controller.lock() },

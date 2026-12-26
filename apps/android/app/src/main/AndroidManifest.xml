@@ -3,9 +3,12 @@
 
     <!--
       AuthX is a local-only authenticator: NO INTERNET permission on purpose.
-      The TOTP seeds cannot leave the device. Add a transport permission only when
-      an encrypted backup/sync milestone actually ships.
+      Seeds can only leave the device through files the user explicitly exports.
+      CAMERA is used only for QR-code import (M2); everything else runs offline.
     -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <application
         android:allowBackup="false"

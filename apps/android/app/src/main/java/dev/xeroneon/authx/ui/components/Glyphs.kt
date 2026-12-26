@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Hand-drawn line glyphs on a 24-unit grid (material-icons-core has too few icons). */
-enum class GlyphKind { Plus, Lock, Back, Eye, EyeOff, Pencil, Trash, Check }
+enum class GlyphKind { Plus, Lock, Back, Eye, EyeOff, Pencil, Trash, Check, More, Scan }
 
 @Composable
 fun Glyph(
@@ -119,6 +119,24 @@ fun Glyph(
                     lineTo(w * 19f / 24f, w * 7f / 24f)
                 }
                 drawPath(path, tint, style = stroke)
+            }
+
+            GlyphKind.More -> {
+                drawCircle(tint, radius = w * 1.5f / 24f, center = p(12f, 5f))
+                drawCircle(tint, radius = w * 1.5f / 24f, center = p(12f, 12f))
+                drawCircle(tint, radius = w * 1.5f / 24f, center = p(12f, 19f))
+            }
+
+            GlyphKind.Scan -> {
+                line(4f, 9f, 4f, 4f)
+                line(4f, 4f, 9f, 4f)
+                line(15f, 4f, 20f, 4f)
+                line(20f, 4f, 20f, 9f)
+                line(20f, 15f, 20f, 20f)
+                line(20f, 20f, 15f, 20f)
+                line(9f, 20f, 4f, 20f)
+                line(4f, 20f, 4f, 15f)
+                line(7f, 12f, 17f, 12f)
             }
         }
     }

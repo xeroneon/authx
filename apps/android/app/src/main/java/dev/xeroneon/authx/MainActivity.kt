@@ -26,9 +26,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        controller.onResumed()
+    }
+
     override fun onStop() {
         super.onStop()
-        // Auto-lock: leaving the app (home, recents, screen off) wipes the data key from memory.
-        if (!isChangingConfigurations) controller.lock()
+        // Auto-lock: leaving the app (home, recents, screen off) wipes the data key from memory,
+        // except for the brief moment our own SAF file picker is in front of us.
+        if (!isChangingConfigurations) controller.lockIfAllowed()
     }
 }

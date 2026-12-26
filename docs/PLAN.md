@@ -1,6 +1,6 @@
 # AuthX — Architecture & Plan
 
-**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25**
+**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25**
 **Date:** 2026-12-25
 **Working name:** AuthX (workspace `~/.t3/projects/authx`)
 
@@ -19,9 +19,9 @@ import/export — no backend, no network permission.
 | D1 | Platform | **Fully native Android** — Kotlin + Jetpack Compose, Material 3, `dev.xeroneon.authx`, minSdk 26 / compile+target 36. No Capacitor, no WebView, no PWA. |
 | D2 | Architecture | **Local-only vault.** No server, no account, no sync service. The app ships **no INTERNET permission**; seeds can only leave via a user-initiated export file. |
 | D3 | Crypto at rest | Random 256-bit data key (DEK) encrypts the vault (AES-256-GCM, 128-bit tag, per-save random IV); the DEK is wrapped by a PBKDF2-HMAC-SHA256 passphrase key (210 000 iterations, 16-byte salt) in the vault envelope. Android Keystore + biometric unlock (`BiometricPrompt` with `CryptoObject`) wraps the same DEK in M3 — the passphrase stays the portable fallback. |
-| D4 | Import / export | QR scan from camera (CameraX + ZXing core), `otpauth://` paste, and **Ente Auth export** import. Export: encrypted backup JSON (preferred) + plain `otpauth://` list behind an explicit warning. M1 ships `otpauth://totp` paste/import; `otpauth://hotp` links are rejected with a clear message for now (HOTP counter management is deferred). |
-| D5 | Open source & distribution | AGPL-3.0 from day 1: Forgejo `xeroneon/authx` + public GitHub mirror. Signed APKs published to public Forgejo `xeroneon/authx-releases`, Obtainium-compatible (tag `android-v<semver>`, asset `authx-native-v<semver>.apk`, versionCode `major*10000+minor*100+patch`). |
-| D6 | Third-party code | No Google/Play services, no Firebase, no analytics, no network stack (no OkHttp in the app). Only standard AndroidX + Compose + camera/ZXing libs where needed. |
+| D4 | Import / export | QR scan from camera (CameraX + ZXing core), `otpauth://` paste, **Ente Auth import** (encrypted export v1 via Argon2id + libsodium secretstream, or plain-text/HTML `otpauth://` export), and AuthX's own backup file. Export: encrypted backup JSON (own backup passphrase, preferred) + plain `otpauth://` list behind an explicit warning. `otpauth://hotp` links are rejected with a clear message for now (HOTP counter management is deferred). |
+| D5 | Open source & distribution | AGPL-3.0 from day 1: Forgejo `xeroneon/authx` + public GitHub mirror. Signed APKs published to public Forgejo `xeroneon/authx-releases`, Obtainium-compatible (tag `android-v<semver>`, asset `authx-native-v<semver>.apk`, versionCode `major*10000+minor*100+patch`). Release builds are R8-minified (`isMinifyEnabled`/`isShrinkResources`; keep rules in `app/proguard-rules.pro`). |
+| D6 | Third-party code | No Google/Play services, no Firebase, no analytics, no network stack (no OkHttp in the app). Only standard AndroidX + Compose + CameraX (preview/analysis) + ZXing core (QR decode) + BouncyCastle (Argon2id only, for Ente exports). |
 
 ### Build status
 
@@ -53,15 +53,63 @@ import/export — no backend, no network permission.
   `authx-native-v0.1.0.apk`, 7,429,371 B, SHA-256
   `2aa299eafc88173043177ace077d641373668cfc49961e8ef865297713d626ae`, commit `8fce8ef`,
   release id 150 on `xeroneon/authx-releases`, verified anonymously).
-- **Next: M2 — QR scan + Ente import + encrypted backup** (CameraX + ZXing, CAMERA
-  permission, encrypted export/restore, plaintext export behind confirm).
+- **M2 — shipped 2026-12-25.** QR scan + Ente import + encrypted backup.
+  - **QR scanner** (`ui/screens/QrScannerScreen.kt`): CameraX `PreviewView` + `ImageAnalysis`
+    (`KEEP_ONLY_LATEST`) → Y-plane luminance → `core/QrDecoder` (ZXing `MultiFormatReader`,
+    QR only, `TRY_HARDER`); runtime `CAMERA` permission (manifest adds CAMERA + optional
+    camera feature; still no INTERNET). Accepts only `otpauth://` QR payloads, shows inline
+    errors for other codes, returns to the vault on success. Reachable from the Add screen
+    ("Scan QR code" button).
+  - **Ente Auth import** (`core/EnteBackup.kt`, `core/SecretStream.kt`, `core/ChaCha20.kt`):
+    decrypts Ente export v1 JSON (`kdfParams` Argon2id: `memLimit/1024` KiB, `opsLimit`
+    iterations, p=1, 32-byte key via BouncyCastle `Argon2BytesGenerator`; `encryptionNonce`
+    = 24-byte libsodium `crypto_secretstream_xchacha20poly1305` header; `encryptedData` =
+    single secretstream message; pure-Kotlin ChaCha20/HChaCha20 + Poly1305 per libsodium's
+    wire format incl. its MAC padding quirk). Validates Ente's KDF bounds + caps memory at
+    600 MiB for phones. Wrong password → "Incorrect password — try again" (retry in dialog).
+    Also imports Ente plain-text/HTML exports (`otpauth://` lines / `<a href>` with `&amp;`).
+  - **Backup & restore** (`ui/screens/SettingsScreen.kt`, `core/VaultBackup.kt`,
+    `core/Imports.kt`): Settings screen (header ⋮ from the vault list) with
+    - Export encrypted backup → backup passphrase dialog (≥8 + confirm) → SAF
+      `CreateDocument("application/json")` `authx-backup-YYYYMMDD-HHmm.json`
+      (`{format:"authx-backup", version:1, createdAt, kdf, key, vault}` — same PBKDF2-SHA256
+      210k → KEK → wrapped random DEK → AES-256-GCM payload design as the vault, own
+      passphrase).
+    - Export plain text → warning confirm → SAF `CreateDocument("text/plain")`
+      `authx-codes-YYYYMMDD-HHmm.txt` (one `otpauth://totp/...` URI per line incl.
+      issuer/algorithm/digits/period; percent-encoded labels).
+    - Import file → SAF `OpenDocument("*/*")` → `ImportDetector` picks AuthX backup (asks
+      backup passphrase), Ente encrypted export (asks Ente password), or otpauth text
+      (imports directly). Merge by (secret, issuer, label) case-insensitively; reports
+      "Imported N account(s) · skipped M duplicate(s) · K unreadable entries skipped".
+    SAF pickers run while the vault stays unlocked via a scoped external-flow flag
+    (`beginExternalFlow`/`endExternalFlow`/`onResumed`), so auto-lock on app-stop remains
+    active everywhere else.
+  - **Back navigation**: `BackHandler` on Add/Edit (→ vault list), Settings (→ vault list),
+    QR scanner (→ Add screen).
+  - R8 minification enabled for release (BC/CameraX/ZXing shrink cleanly; APK 7.4 MB → 3.3 MB)
+    with `proguard-rules.pro` keep rules for our `@Serializable` models/generated serializers.
+  - JVM tests: **81 total** (+29: `VaultBackupTest` 7, `ImportsTest` 12, `EnteBackupTest` 7 —
+    incl. fixtures generated independently with PyNaCl/libsodium secretstream + argon2-cffi
+    at 64 KiB/t=1 and 64 MiB/t=2 — `QrDecoderTest` 3 with QRCodeWriter-generated codes).
+  - Emulator E2E (Android 14, release APK): in-place upgrade from v0.1.0 kept the vault +
+    account; Settings shows v0.2.0; encrypted backup exported via SAF (pulled file decrypted
+    independently with Python `cryptography` PBKDF2+AES-GCM → GitHub account; wrong key
+    rejected); plain-text export written; Ente encrypted export imported from Download
+    (wrong password retry then correct password → "Imported 1 account · skipped 1 duplicate";
+    ACME Co SHA-256/8-digit/60 s code matched an independent TOTP computation); AuthX backup
+    re-import (wrong passphrase retry → "Nothing new — all 1 account already in the vault");
+    txt import ("Imported 1 account · 1 unreadable entry skipped"); camera permission flow →
+    scanner preview screen → BackHandler back to Add form → BackHandler back to vault list.
+    Camera QR *scanning itself* is still manual QA on a physical phone (emulator virtual scene
+    has no QR code; decoder is unit-tested against generated QR images).
+- **Next: M3 — daily-driver polish** (Keystore-wrapped DEK + biometric unlock, issuer icons,
+  search/folders, clock-skew warning, passphrase change).
 
 ### Milestone ladder
 
 - **M1 — encrypted vault + codes.** DONE 2026-12-25 (see above).
-- **M2 — QR scan + Ente import + backup.** CameraX + ZXing QR scanner, import Ente Auth
-  export, encrypted export/restore + plaintext export behind a confirm, `CAMERA` permission
-  added here (still no network permission).
+- **M2 — QR scan + Ente import + backup.** DONE 2026-12-25 (see above).
 - **M3 — daily-driver polish.** Android Keystore-wrapped DEK + biometric unlock
   (`BiometricPrompt` with `CryptoObject`), lock-on-background setting/timer, issuer icons
   (bundled set, no network fetch), search + folders/tags, sort, clock-skew warning,
@@ -77,10 +125,12 @@ import/export — no backend, no network permission.
   secret/code/URI; the vault file on disk is ciphertext only.
 - **No INTERNET permission** unless a milestone explicitly adds a transport — and that is a
   product decision, not an implementation detail. The app must stay fully functional offline
-  and with airplane mode on.
-- **`core/` has no `android.*` imports** and is unit-tested on the JVM. Crypto, Base32,
-  `otpauth://` parsing, formatting, models and the vault file manager (`java.io` only) live
-  there; Android code only wraps them.
+  and with airplane mode on. Since M2 the **only** runtime permission is `CAMERA` (QR scanner
+  only); never add storage permissions (use SAF).
+- **`core/` has no `android.*` imports** and is unit-tested on the JVM. Crypto (incl. pure
+  Kotlin ChaCha20/secretstream, Argon2 via BouncyCastle), Base32, `otpauth://` parsing,
+  import/export formats, formatting, models, QR decode (ZXing core) and the vault file
+  manager (`java.io` only) live there; Android code only wraps them.
 - **Release keystore is single and permanent** for `dev.xeroneon.authx`; never regenerate it
   (existing installs could not update otherwise). Secrets live outside the repo in
   `~/.secrets/`, chmod 600, never committed or logged.

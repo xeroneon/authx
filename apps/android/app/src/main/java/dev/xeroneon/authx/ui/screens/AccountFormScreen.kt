@@ -1,14 +1,17 @@
 package dev.xeroneon.authx.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -17,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,6 +41,7 @@ import dev.xeroneon.authx.core.CodeFormat
 import dev.xeroneon.authx.core.OtpAlgorithms
 import dev.xeroneon.authx.core.OtpAuthParser
 import dev.xeroneon.authx.core.VaultAccount
+import dev.xeroneon.authx.ui.components.Glyph
 import dev.xeroneon.authx.ui.components.GlyphButton
 import dev.xeroneon.authx.ui.components.GlyphKind
 import dev.xeroneon.authx.ui.components.PillToggle
@@ -46,6 +51,7 @@ private enum class FormMode { Manual, PasteLink }
 @Composable
 fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
     val editing = account != null
+    BackHandler { controller.closeForm() }
     var mode by remember { mutableStateOf(FormMode.Manual) }
     var issuer by remember(account?.id) { mutableStateOf(account?.issuer ?: "") }
     var label by remember(account?.id) { mutableStateOf(account?.label ?: "") }
@@ -131,6 +137,16 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                 .padding(top = 8.dp, bottom = 28.dp),
         ) {
             if (!editing) {
+                OutlinedButton(
+                    onClick = { controller.openScanner() },
+                    enabled = !controller.busy,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Glyph(GlyphKind.Scan, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Scan QR code")
+                }
+                Spacer(Modifier.height(10.dp))
                 PillToggle(
                     options = listOf("Manual", "Paste link"),
                     selectedIndex = if (mode == FormMode.Manual) 0 else 1,
