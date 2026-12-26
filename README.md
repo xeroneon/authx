@@ -23,5 +23,7 @@ docs/            PLAN.md (source of truth), build-apk.md
 
 ## Status
 
-M0 — foundations: workspace + T3 project, native shell, RFC-tested TOTP/HOTP engine,
-signing keystore and release channel. Vault, codes and QR import land in M1/M2.
+M1 — encrypted vault + codes: passphrase setup/unlock, local AES-256-GCM vault, live TOTP
+codes with countdown, tap-to-copy (auto-clearing clipboard), add manual or `otpauth://`
+link, edit/delete, auto-lock on background, screenshot blocking. No network permission.
+M2 (QR scan, Ente import, encrypted backup) is next — see [docs/PLAN.md](docs/PLAN.md).

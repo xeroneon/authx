@@ -1,6 +1,6 @@
 # AuthX — Architecture & Plan
 
-**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25**
+**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25**
 **Date:** 2026-12-25
 **Working name:** AuthX (workspace `~/.t3/projects/authx`)
 
@@ -18,8 +18,8 @@ import/export — no backend, no network permission.
 |---|---|---|
 | D1 | Platform | **Fully native Android** — Kotlin + Jetpack Compose, Material 3, `dev.xeroneon.authx`, minSdk 26 / compile+target 36. No Capacitor, no WebView, no PWA. |
 | D2 | Architecture | **Local-only vault.** No server, no account, no sync service. The app ships **no INTERNET permission**; seeds can only leave via a user-initiated export file. |
-| D3 | Crypto at rest | Random 256-bit data key encrypts the vault (AES-256-GCM); the data key is wrapped by an **Android Keystore** key, unlocked with device biometrics/PIN (`BiometricPrompt` with `CryptoObject`). A user passphrase (Argon2id or PBKDF2) is the portable fallback for restore/export. M1 detail — see invariants. |
-| D4 | Import / export | QR scan from camera (CameraX + ZXing core), `otpauth://` paste, and **Ente Auth export** import. Export: encrypted backup JSON (preferred) + plain `otpauth://` list behind an explicit warning. |
+| D3 | Crypto at rest | Random 256-bit data key (DEK) encrypts the vault (AES-256-GCM, 128-bit tag, per-save random IV); the DEK is wrapped by a PBKDF2-HMAC-SHA256 passphrase key (210 000 iterations, 16-byte salt) in the vault envelope. Android Keystore + biometric unlock (`BiometricPrompt` with `CryptoObject`) wraps the same DEK in M3 — the passphrase stays the portable fallback. |
+| D4 | Import / export | QR scan from camera (CameraX + ZXing core), `otpauth://` paste, and **Ente Auth export** import. Export: encrypted backup JSON (preferred) + plain `otpauth://` list behind an explicit warning. M1 ships `otpauth://totp` paste/import; `otpauth://hotp` links are rejected with a clear message for now (HOTP counter management is deferred). |
 | D5 | Open source & distribution | AGPL-3.0 from day 1: Forgejo `xeroneon/authx` + public GitHub mirror. Signed APKs published to public Forgejo `xeroneon/authx-releases`, Obtainium-compatible (tag `android-v<semver>`, asset `authx-native-v<semver>.apk`, versionCode `major*10000+minor*100+patch`). |
 | D6 | Third-party code | No Google/Play services, no Firebase, no analytics, no network stack (no OkHttp in the app). Only standard AndroidX + Compose + camera/ZXing libs where needed. |
 
@@ -34,19 +34,32 @@ import/export — no backend, no network permission.
   + signing env prepared; build/release runbook in [build-apk.md](build-apk.md).
   Manifest is permission-free (not even INTERNET).
 
+- **M1 — shipped 2026-12-25.** Encrypted local vault + TOTP codes. Vault file
+  `filesDir/vault/authx.vault` (envelope JSON: `kdf` = pbkdf2-sha256/210 000/16-byte salt,
+  `key` = 256-bit DEK wrapped AES-256-GCM, `vault` = payload AES-256-GCM with fresh IV per
+  save; AAD-bound, atomic tmp+rename write). Setup screen (create passphrase ≥8, confirm),
+  unlock screen, account list sorted case-insensitively with live 6/8-digit codes, per-second
+  countdown + progress bar, tap-to-copy (clipboard auto-clears after 30 s if unchanged),
+  add account manual (issuer, label, Base32 secret, advanced algorithm/digits/period) or by
+  pasting an `otpauth://totp/...` link, edit/delete with confirm dialog, lock button, and
+  **auto-lock on app stop** (background/screen off wipes the DEK from memory); `FLAG_SECURE`
+  blocks screenshots/screen recording. No new permissions (still no INTERNET/CAMERA).
+  JVM tests: 52 total (7 TOTP + 11 vault crypto + 8 vault manager + 18 otpauth parser +
+  8 models/format). UI not exercised on a device/emulator on the build host — flagged as
+  manual QA.
+- **Next: M2 — QR scan + Ente import + encrypted backup** (CameraX + ZXing, CAMERA
+  permission, encrypted export/restore, plaintext export behind confirm).
+
 ### Milestone ladder
 
-- **M1 — encrypted vault + codes.** Vault store in app-private storage (AES-256-GCM blob;
-  Keystore-wrapped data key), first-run setup + unlock screen (passphrase first, then
-  biometric), account list with live 6-digit codes + countdown, add account by manual
-  secret / `otpauth://` paste, edit/delete, auto-lock timer, copy-with-clear. Unit tests:
-  vault crypto round-trip + tamper detection, `otpauth://` parser, code formatting.
+- **M1 — encrypted vault + codes.** DONE 2026-12-25 (see above).
 - **M2 — QR scan + Ente import + backup.** CameraX + ZXing QR scanner, import Ente Auth
   export, encrypted export/restore + plaintext export behind a confirm, `CAMERA` permission
   added here (still no network permission).
-- **M3 — daily-driver polish.** Biometric unlock hardened (`CryptoObject`), lock on
-  background, `FLAG_SECURE` on code screens, clipboard auto-clear, issuer icons (bundled
-  set, no network fetch), search + folders/tags, sort, clock-skew warning, dark/light/system.
+- **M3 — daily-driver polish.** Android Keystore-wrapped DEK + biometric unlock
+  (`BiometricPrompt` with `CryptoObject`), lock-on-background setting/timer, issuer icons
+  (bundled set, no network fetch), search + folders/tags, sort, clock-skew warning,
+  passphrase change. (`FLAG_SECURE` and clipboard auto-clear already shipped in M1.)
 - **M4 — optional native integrations.** Android `AutofillService` for TOTP autofill into
   other apps + Quick Settings tile; user-chosen encrypted backup file location (SAF/SAF
   document). Any cloud sync is a **new** decision (would add a network permission).
@@ -59,14 +72,14 @@ import/export — no backend, no network permission.
 - **No INTERNET permission** unless a milestone explicitly adds a transport — and that is a
   product decision, not an implementation detail. The app must stay fully functional offline
   and with airplane mode on.
-- **`core/` is pure Kotlin** (no `android.*` / no I/O) and unit-tested against RFC vectors.
-  Crypto, Base32, `otpauth://` parsing and time-step math live there; Android code only
-  wraps them.
+- **`core/` has no `android.*` imports** and is unit-tested on the JVM. Crypto, Base32,
+  `otpauth://` parsing, formatting, models and the vault file manager (`java.io` only) live
+  there; Android code only wraps them.
 - **Release keystore is single and permanent** for `dev.xeroneon.authx`; never regenerate it
   (existing installs could not update otherwise). Secrets live outside the repo in
   `~/.secrets/`, chmod 600, never committed or logged.
-- **Codes screen screenshots blocked** (`FLAG_SECURE`) once M3 lands; clipboard cleared on
-  a timer and on app background.
+- **Codes screen screenshots blocked** (`FLAG_SECURE` on the activity) and clipboard auto-cleared
+  30 s after a copy if unchanged (both shipped in M1).
 - **Device clock** drives TOTP. No code is ever generated on a server.
 - **Honest QA:** JVM tests + local release build + APK badging/cert/sha256 checks on this
   host; device-only flows (camera, biometrics) are flagged as manual QA when no phone is

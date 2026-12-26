@@ -1,20 +1,34 @@
 package dev.xeroneon.authx
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
 import dev.xeroneon.authx.ui.AuthXApp
 import dev.xeroneon.authx.ui.theme.AuthXTheme
 
 class MainActivity : ComponentActivity() {
+
+    private lateinit var controller: AuthXController
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Block screenshots / screen recording of codes and the unlocked vault.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
+        controller = AuthXController(this, lifecycleScope)
         setContent {
             AuthXTheme {
-                AuthXApp()
+                AuthXApp(controller)
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Auto-lock: leaving the app (home, recents, screen off) wipes the data key from memory.
+        if (!isChangingConfigurations) controller.lock()
     }
 }
