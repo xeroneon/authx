@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
+import dev.xeroneon.authx.core.Appearance
 import dev.xeroneon.authx.core.EnteBackup
 import dev.xeroneon.authx.core.EnteImportException
 import dev.xeroneon.authx.core.ImportDetector
@@ -27,6 +28,7 @@ import dev.xeroneon.authx.core.mergeAccounts
 import dev.xeroneon.authx.platform.BiometricVault
 import dev.xeroneon.authx.platform.ClipboardSupport
 import dev.xeroneon.authx.platform.VaultSession
+import dev.xeroneon.authx.ui.theme.ThemeStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -94,6 +96,10 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
 
     // Security settings / environment state
     var lockDelaySeconds by mutableStateOf(prefs.getInt(KEY_LOCK_DELAY, 0))
+        private set
+    /** Appearance: follow Material You wallpaper colors (Android 12+; off by default). */
+    val dynamicColorSupported: Boolean get() = Appearance.dynamicColorSupported(Build.VERSION.SDK_INT)
+    var dynamicColor by mutableStateOf(ThemeStore.dynamicColorEnabled(appContext))
         private set
     var autoTimeOff by mutableStateOf(isAutoTimeOff())
         private set
@@ -245,6 +251,13 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
         }
         lockDelaySeconds = clamped
         prefs.edit().putInt(KEY_LOCK_DELAY, clamped).apply()
+    }
+
+    /** Toggle Material You colors. No-op on Android 11 and older. */
+    fun setDynamicColorEnabled(enabled: Boolean) {
+        if (!dynamicColorSupported) return
+        dynamicColor = enabled
+        ThemeStore.setDynamicColorEnabled(appContext, enabled)
     }
 
     /** Wrap the in-memory DEK under a new Keystore key (runs the system auth prompt). */

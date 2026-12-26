@@ -1,6 +1,6 @@
 # AuthX — Architecture & Plan
 
-**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26** · **M6 shipped 2026-12-26** · **M7 shipped 2026-12-26**
+**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26** · **M6 shipped 2026-12-26** · **M7 shipped 2026-12-26** · **M8 shipped 2026-12-26**
 **Date:** 2026-12-25
 **Working name:** AuthX (workspace `~/.t3/projects/authx`)
 
@@ -22,6 +22,7 @@ import/export — no backend, no network permission.
 | D4 | Import / export | QR scan from camera (CameraX + ZXing core), `otpauth://` paste, **Ente Auth import** (encrypted export v1 via Argon2id + libsodium secretstream, or plain-text/HTML `otpauth://` export), and AuthX's own backup file. Export: encrypted backup JSON (own backup passphrase, preferred) + plain `otpauth://` list behind an explicit warning. Since M5 `otpauth://hotp` links are supported (a non-negative `counter` is required); plain-text export writes `otpauth://hotp/...&counter=N` for HOTP accounts. |
 | D5 | Open source & distribution | AGPL-3.0 from day 1: Forgejo `xeroneon/authx` + public GitHub mirror. Signed APKs published to public Forgejo `xeroneon/authx-releases`, Obtainium-compatible (tag `android-v<semver>`, asset `authx-native-v<semver>.apk`, versionCode `major*10000+minor*100+patch`). Release builds are R8-minified (`isMinifyEnabled`/`isShrinkResources`; keep rules in `app/proguard-rules.pro`). |
 | D6 | Third-party code | No Google/Play services, no Firebase, no analytics, no network stack (no OkHttp in the app). Only standard AndroidX + Compose + androidx.biometric/fragment (BiometricPrompt) + CameraX (preview/analysis) + ZXing core (QR decode) + BouncyCastle (Argon2id only, for Ente exports). M4's AutofillService and Quick Settings tile use platform APIs only; the manifest declares a launcher `<queries>` intent so app labels can be read for ranking (no `QUERY_ALL_PACKAGES`, no permissions). M7 bundles service brand glyph path data from Simple Icons (CC0-1.0) in `ui/theme/BrandGlyphs.kt` — compiled in, no runtime fetch (attribution in `CREDITS.md`). |
+| D7 | Appearance & accessibility | AuthX teal/ink is the default theme; an optional **Material You colors** switch (Settings → Appearance, off by default) uses the Android 12+ system dynamic palette (`dynamicLightColorScheme`/`dynamicDarkColorScheme`), persisted in `authx_prefs` (`dynamic_color`) and honored by the main app and autofill auth activity. Light/dark always follows the system. Single-choice controls expose radio semantics, the appearance toggle exposes switch semantics, and interactive targets are at least 48dp tall; themed (monochrome) launcher-icon support stays required. |
 
 ### Build status
 
@@ -416,8 +417,54 @@ import/export — no backend, no network permission.
     `d1171c2658286c934faf6bf50bd745196a41ff14403f23ffba55646dccc9be8c`, commit `9a61a1d`,
     release id 172 on `xeroneon/authx-releases`, verified anonymously; final APK restores
     `FLAG_SECURE` (screencap 0 bytes) and upgrades v0.6.0 keeping the vault).
-- **Next: backlog** (none open — the hardware-backed attestation notes shipped in M6). Any
-  cloud sync remains a new product decision (would add a network permission).
+- **M8 — Material You appearance option + accessibility pass. shipped 2026-12-26.**
+  - **Material You colors option:** Settings → Appearance → “Material You colors” switch
+    (off by default). `core/Appearance.kt` (pure: `KEY_DYNAMIC_COLOR = "dynamic_color"`,
+    `DYNAMIC_COLOR_MIN_SDK = 31`, `dynamicColorSupported(sdkInt)`,
+    `dynamicColorSubtitle(supported, enabled)`); `ui/theme/ThemeStore.kt` persists in the
+    existing `authx_prefs` file. `AuthXTheme(dark, dynamicColor, content)` uses Material 3
+    `dynamicLightColorScheme(context)` / `dynamicDarkColorScheme(context)` on API 31+ and
+    the custom teal/ink schemes otherwise. Controller exposes `dynamicColorSupported`,
+    `dynamicColor`, `setDynamicColorEnabled()`; `MainActivity` passes
+    `controller.dynamicColor` so toggling applies live; `AutofillAuthActivity` reads the
+    same pref for its unlock theme. `vaultBackground()` derives its bottom wash with
+    `lerp(background, black/primary)` and its dark glint from `colorScheme.tertiary` (the
+    custom schemes now define cyan/mint tertiaries), so backdrop + glow follow wallpaper
+    colors. On Android 11 and older the row is disabled with “Not available on this Android
+    version — needs Android 12 or newer”. System light/dark still followed always; no new
+    dependency/permission; default stays AuthX teal.
+  - **Accessibility pass:** `PillToggle` rebuilt to `selectableGroup()` +
+    per-option `selectable(role = Role.RadioButton)`, 48 dp rows (was 38 dp), 14 dp segment
+    corners in an 18 dp container — uiautomator now reports checkable/checked for radio
+    controls (`Immediately` checked, `15 s`/`1 min` not; TOTP/HOTP; Manual/Paste link).
+    New `SwitchRow` uses `toggleable(role = Role.Switch)` around title + state-describing
+    subtitle with a single `Switch(onCheckedChange = null)` target. All appearance state is
+    stated in text too (not color alone). Icon concepts use high-contrast plates, the r=33
+    safe zone verified by raster, and separate monochrome shapes for themed icons.
+  - Tests: **143 JVM** (+3 `AppearanceTest`: support threshold, subtitles, stable pref key;
+    FAILED 0).
+  - Emulator QA (Android 14; QA release build with `FLAG_SECURE` temporarily disabled for
+    screenshots, then restored before the final build): Settings → Appearance showed
+    `Material You colors` Off; tapping the row flips checked=true and subtitle to `On —
+    following your wallpaper and system colors`, prefs `dynamic_color=true`; screenshot
+    pixels confirmed the scheme change in light mode (primary `#0F766E` → `#495D92`,
+    background `#EFF5F5` → `#F7F5FD`, cards `#FCFDFD` → `#F8F7FE`) and dark mode
+    (surfaces `#121317`, primary `#B2C5FF`); force-stop/relaunch kept On; toggling off
+    reverted to teal (`#2DD4BF` dark accents / `#0F766E` light) and persisted
+    `dynamic_color=false` across a restart. Add-account form: Manual checked=true / Paste
+    link false; TOTP checked=true / HOTP false; tapping HOTP flipped both; Cancel returned
+    to vault. Not run: TalkBack spoken-output session, 200% font scale, RTL, API 26–30
+    (row disabled path is unit-tested only), OEM wallpaper palettes.
+  - **Launcher icon redesign:** three concepts + previews/masters in
+    `docs/icon-concepts/` (A Open Ring, B Six Code, C Arch A) with raster safe-zone proofs
+    (27.34 / 28.41 / 29.95 ≤ 33.00), monochrome shapes and comparison sheet. **`res/`
+    untouched — awaiting the user's pick before applying.**
+  - QA screenshots contain live test-vault codes — scratch only, never committed.
+  - **Released as Android v0.8.0** — release line added after publish.
+- **Next: backlog** (none open — hardware-backed notes shipped in M6). Pending review: pick
+  one of the M8 launcher icon concepts (`docs/icon-concepts/README.md`); Play Store
+  distribution is an open question (privacy policy, Play App Signing/upgrade path, store
+  assets). Any cloud sync remains a new product decision (would add a network permission).
 
 ### Milestone ladder
 
@@ -428,6 +475,8 @@ import/export — no backend, no network permission.
 - **M5 — HOTP accounts.** DONE 2026-12-26 (see above).
 - **M6 — hardware-backed key protection & attestation notes.** DONE 2026-12-26 (see above).
 - **M7 — visual refresh: brand icons, smooth progress, modern design.** DONE 2026-12-26 (see above).
+- **M8 — Material You appearance option + accessibility pass.** DONE 2026-12-26 (see above);
+  launcher icon concepts await pick in `docs/icon-concepts/`.
 - **Backlog:** none open. Cloud sync remains a new product decision (would add a network
   permission).
 - **Dropped from scope (owner decision, 2026-12-26):** Wear OS companion and iOS client.

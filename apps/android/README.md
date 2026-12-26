@@ -1,11 +1,20 @@
-# apps/android — native AuthX client (M7)
+# apps/android — native AuthX client (M8)
 
 Kotlin + Jetpack Compose app for AuthX (`dev.xeroneon.authx`). Fully native — no WebView, no
 Capacitor, no network permission (CAMERA + normal USE_BIOMETRIC/USE_FINGERPRINT only). See
 [docs/PLAN.md](../../docs/PLAN.md) for the milestone plan and
 [docs/build-apk.md](../../docs/build-apk.md) for builds and signed releases.
 
-## What exists (M1–M7)
+## What exists (M1–M8)
+
+- **Appearance & accessibility (M8):** Settings → Appearance → `Material You colors` switch
+  (off by default; Android 12+) uses `dynamicLightColorScheme`/`dynamicDarkColorScheme`
+  through `AuthXTheme(dynamicColor = …)`; persisted by `ui/theme/ThemeStore.kt` under
+  `authx_prefs`/`dynamic_color`; pure rules + copy in `core/Appearance.kt`. `vaultBackground()`
+  derives its gradient/glint from the active scheme. `PillToggle` uses radio semantics
+  (`Role.RadioButton`, 48 dp targets); the appearance row uses `Role.Switch` toggle semantics.
+  Launcher icon concepts live in [docs/icon-concepts](../../docs/icon-concepts/README.md)
+  (review only until picked; `res/` still has the M0 placeholder mark).
 
 - **Visual refresh & brand glyphs (M7):** `ui/theme/BrandGlyphs.kt` bundles Simple Icons
   (CC0-1.0) path data + brand tile colors for 48 services; `IssuerBadges` returns a `brand`
@@ -88,6 +97,8 @@ app/src/main/java/dev/xeroneon/authx/
   core/OtpFieldMatcher.kt  OTP field heuristics + account ranking
   core/KeystoreProtection.kt  Keystore backing labels + Settings subtitles (M6)
   ui/theme/BrandGlyphs.kt  bundled service brand glyph path data + tile colors (M7)
+  ui/theme/ThemeStore.kt   persists appearance choice (dynamic_color) in authx_prefs (M8)
+  core/Appearance.kt       Material You support rule + Settings subtitles (M8)
   core/TotpEngine.kt       pure Kotlin HOTP/TOTP + Base32
   core/VaultCrypto.kt      envelope JSON + PBKDF2 + AES-256-GCM wrap/encrypt helpers
   core/VaultModels.kt      VaultAccount / VaultPayload, display + sort helpers
@@ -119,12 +130,13 @@ flock /tmp/orb-gradle.lock ./gradlew --no-daemon :app:assembleDebug
 # release is R8-minified (app/proguard-rules.pro) — see docs/build-apk.md
 ```
 
-JVM tests: 140 (RFC 4226 HOTP + RFC 6238 TOTP vectors, vault crypto round-trip + tamper
+JVM tests: 143 (RFC 4226 HOTP + RFC 6238 TOTP vectors, vault crypto round-trip + tamper
 detection, vault file lifecycle + passphrase change + DEK unlock, otpauth parser incl. HOTP
 counter validation, models/format, backup round-trip/tamper incl. HOTP, Ente export
 fixtures from libsodium/PyNaCl, text import/export + type-aware merge, QR decode of
 generated QR images, search/folder filtering, issuer badges, bundled brand glyph coverage,
-biometric blob codec, OTP field detection + account ranking, Keystore backing labels).
+biometric blob codec, OTP field detection + account ranking, Keystore backing labels,
+appearance rules/subtitles).
 
 Note: the manifest also registers `AutofillAuthActivity`, `AuthxAutofillService`
 (`BIND_AUTOFILL_SERVICE`) and `AuthxTileService` (`BIND_QUICK_SETTINGS_TILE`); these add no

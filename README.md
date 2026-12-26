@@ -54,4 +54,11 @@ M1–M3 shipped:
   setup, settings and form screens with a deeper ink/porcelain palette and gradient
   backdrop. Glyph attribution in [CREDITS.md](CREDITS.md).
 
+- **Appearance & accessibility (M8):** Settings → Appearance → **Material You colors** switch
+  (off by default, Android 12+) makes AuthX follow the wallpaper/system dynamic palette in
+  light and dark mode; the main vault, lock/autofill auth screens and backdrop all follow it.
+  Single-choice pills expose radio semantics with 48 dp targets; the appearance row is a
+  proper switch. Launcher icon redesign: three concepts are drawn in
+  [docs/icon-concepts/](docs/icon-concepts/README.md) awaiting a pick (not yet applied).
+
 Backlog: none open — see [docs/PLAN.md](docs/PLAN.md).

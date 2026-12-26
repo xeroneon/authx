@@ -1,11 +1,14 @@
 package dev.xeroneon.authx.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -13,7 +16,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,9 +46,15 @@ private val AuthShapes = Shapes(
 @Composable
 fun AuthXTheme(
     dark: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val scheme = if (dark) {
+    val context = LocalContext.current
+    val useDynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val scheme = if (useDynamic) {
+        // Material You: wallpaper-derived tonal palette and contrast pairs from the system.
+        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else if (dark) {
         darkColorScheme(
             primary = AuthXColors.accentBright,
             onPrimary = Color(0xFF05201D),
@@ -51,6 +62,8 @@ fun AuthXTheme(
             onPrimaryContainer = Color(0xFFC9F7F0),
             secondaryContainer = AuthXColors.surfaceVariantDark,
             onSecondaryContainer = AuthXColors.textDark,
+            tertiary = Color(0xFF38BDF8),
+            onTertiary = Color(0xFF04222F),
             background = AuthXColors.bgDark,
             onBackground = AuthXColors.textDark,
             surface = AuthXColors.surfaceDark,
@@ -72,6 +85,8 @@ fun AuthXTheme(
             onPrimaryContainer = Color(0xFF063B35),
             secondaryContainer = AuthXColors.surfaceVariantLight,
             onSecondaryContainer = AuthXColors.textLight,
+            tertiary = Color(0xFF0E7490),
+            onTertiary = Color.White,
             background = AuthXColors.bgLight,
             onBackground = AuthXColors.textLight,
             surface = AuthXColors.surfaceLight,
@@ -90,15 +105,17 @@ fun AuthXTheme(
 }
 
 /**
- * Screen backdrop: a deep vertical wash with a soft teal glow bleeding in from the top-right
- * (plus a faint cool glint bottom-left in dark mode). Cheap to draw, no bitmaps, no network.
+ * Screen backdrop: a deep vertical wash with a soft primary glow bleeding in from the top-right
+ * (plus a faint tertiary glint bottom-left in dark mode). Derived from the active color scheme
+ * so it follows Material You too. Cheap to draw, no bitmaps, no network.
  */
 @Composable
 fun Modifier.vaultBackground(): Modifier {
     val bg = MaterialTheme.colorScheme.background
     val primary = MaterialTheme.colorScheme.primary
+    val tertiary = MaterialTheme.colorScheme.tertiary
     val dark = bg.luminance() < 0.5f
-    val bottom = if (dark) AuthXColors.bgDarkBottom else AuthXColors.bgLightBottom
+    val bottom = if (dark) lerp(bg, Color.Black, 0.38f) else lerp(bg, primary, 0.08f)
     return drawBehind {
         drawRect(brush = Brush.verticalGradient(listOf(bg, bottom)))
         val cx = size.width * 0.88f
@@ -119,7 +136,7 @@ fun Modifier.vaultBackground(): Modifier {
             val r2 = size.width * 0.8f
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF38BDF8).copy(alpha = 0.055f), Color.Transparent),
+                    colors = listOf(tertiary.copy(alpha = 0.055f), Color.Transparent),
                     center = Offset(cx2, cy2),
                     radius = r2,
                 ),

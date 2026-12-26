@@ -48,6 +48,7 @@ import dev.xeroneon.authx.ui.components.GlyphKind
 import dev.xeroneon.authx.ui.components.PasswordField
 import dev.xeroneon.authx.ui.components.VaultMark
 import dev.xeroneon.authx.ui.theme.AuthXTheme
+import dev.xeroneon.authx.ui.theme.ThemeStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,7 +83,7 @@ class AutofillAuthActivity : FragmentActivity() {
             return
         }
         setContent {
-            AuthXTheme {
+            AuthXTheme(dynamicColor = ThemeStore.dynamicColorEnabled(this)) {
                 AutofillUnlockScreen()
             }
         }
