@@ -593,7 +593,11 @@ import/export — no backend, no network permission.
     StrongBox/TEE key, real fingerprint/face, themed monochrome launcher icon, QS tile UI,
     real GA camera QR, third-party autofill fields, API 26–30 paths. This host has only the
     API-34 image and no phone attached, so those items remain pending real hardware.
-  - Release line after publish.
+  - **Released as Android v1.0.0** (`android-v1.0.0`, asset `authx-native-v1.0.0.apk`,
+    3,687,656 B, SHA-256
+    `e924dfa0d0d77faa5276e58ece4f4a3b49975838acc257acee58bfe3da87cb67`, commit `a6396da`,
+    release id 191 on `xeroneon/authx-releases`, verified anonymously: download + sha256 +
+    badging 10000/1.0.0 + apksigner cert + permissions).
 - **Next: backlog** (none open — all extra suggestions implemented in v1.0.0). **Play Store
   distribution: skipped for now (owner decision, 2026-12-26)** — stay Forgejo / Obtainium.
   Any cloud sync remains a new product decision (would add a network permission).
@@ -608,7 +612,7 @@ import/export — no backend, no network permission.
 - **M6 — hardware-backed key protection & attestation notes.** DONE 2026-12-26 (see above).
 - **M7 — visual refresh: brand icons, smooth progress, modern design.** DONE 2026-12-26 (see above).
 - **M8 — Material You appearance option + accessibility pass.** DONE 2026-12-26 (see above);
-  launcher icon concepts await pick in `docs/icon-concepts/`.
+  launcher icon concepts picked in M9.
 - **M9 — launcher icon redesign (Open Ring).** DONE 2026-12-26 (see above).
 - **M10 — importers (Google migration, Aegis, 2FAS), import preview, backup health.**
   DONE 2026-12-26 (see above).
