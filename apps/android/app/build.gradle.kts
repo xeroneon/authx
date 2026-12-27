@@ -7,6 +7,10 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 // Release lane injects -PversionCode / -PversionName without editing this file.
 val injectedVersionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull()
 val injectedVersionName = project.findProperty("versionName") as String?

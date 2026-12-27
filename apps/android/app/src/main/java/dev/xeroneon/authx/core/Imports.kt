@@ -1,6 +1,9 @@
 package dev.xeroneon.authx.core
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -12,7 +15,16 @@ import java.util.UUID
 // Pure Kotlin, unit-tested on the JVM.
 // ---------------------------------------------------------------------------------------------
 
-enum class ImportKind { AuthxBackup, EnteEncrypted, OtpAuthText, Unknown }
+enum class ImportKind {
+    AuthxBackup,
+    EnteEncrypted,
+    AegisPlain,
+    AegisEncrypted,
+    TwoFasPlain,
+    GoogleMigration,
+    OtpAuthText,
+    Unknown,
+}
 
 object ImportDetector {
     private val json = Json { ignoreUnknownKeys = true }
@@ -24,14 +36,23 @@ object ImportDetector {
                 json.parseToJsonElement(trimmed).jsonObject
             } catch (e: Exception) {
                 return ImportKind.Unknown
+            } catch (e: StackOverflowError) {
+                return ImportKind.Unknown
             }
             val format = runCatching { obj["format"]?.jsonPrimitive?.contentOrNull }.getOrNull()
             if (format == VaultBackup.FORMAT) return ImportKind.AuthxBackup
             if (obj.containsKey("kdfParams") && obj.containsKey("encryptedData") && obj.containsKey("encryptionNonce")) {
                 return ImportKind.EnteEncrypted
             }
+            val db = obj["db"]
+            if (db != null) {
+                if (db is JsonPrimitive) return ImportKind.AegisEncrypted
+                if (db is JsonObject && db["entries"] is JsonArray) return ImportKind.AegisPlain
+            }
+            if (obj["services"] is JsonArray) return ImportKind.TwoFasPlain
             return ImportKind.Unknown
         }
+        if (trimmed.contains("otpauth-migration://", ignoreCase = true)) return ImportKind.GoogleMigration
         return if (text.contains("otpauth://", ignoreCase = true)) ImportKind.OtpAuthText else ImportKind.Unknown
     }
 }
@@ -128,12 +149,45 @@ data class MergeResult(
     val skippedDuplicates: Int,
 )
 
+/** What a merge would do: the incoming accounts that are new (in order) + duplicate count. */
+data class ImportPlan(
+    val toImport: List<VaultAccount>,
+    val duplicates: Int,
+)
+
 private data class MergeKey(
     val type: OtpType,
     val secret: String,
     val issuer: String,
     val label: String,
 )
+
+private fun mergeKey(account: VaultAccount) = MergeKey(
+    account.type,
+    account.secret.uppercase(),
+    account.issuer.trim().lowercase(),
+    account.label.trim().lowercase(),
+)
+
+/**
+ * Plan (without mutating anything) which incoming accounts are new. Duplicates are detected
+ * on (type, secret, issuer, label), case-insensitively, both against existing accounts and
+ * within the incoming batch. Used for the import preview and by [mergeAccounts].
+ */
+fun planImport(existing: List<VaultAccount>, incoming: List<VaultAccount>): ImportPlan {
+    val keys = HashSet<MergeKey>()
+    for (account in existing) keys.add(mergeKey(account))
+    val toImport = ArrayList<VaultAccount>()
+    var duplicates = 0
+    for (candidate in incoming) {
+        if (keys.add(mergeKey(candidate))) {
+            toImport.add(candidate)
+        } else {
+            duplicates++
+        }
+    }
+    return ImportPlan(toImport, duplicates)
+}
 
 /**
  * Merge incoming accounts into the existing vault list. Duplicates are detected on
@@ -146,24 +200,14 @@ fun mergeAccounts(
     nowMillis: Long,
     newId: () -> String = { UUID.randomUUID().toString() },
 ): MergeResult {
-    fun key(a: VaultAccount) = MergeKey(a.type, a.secret.uppercase(), a.issuer.trim().lowercase(), a.label.trim().lowercase())
-
-    val keys = HashSet<MergeKey>()
-    val ids = HashSet<String>()
-    val out = ArrayList<VaultAccount>(existing.size)
+    val plan = planImport(existing, incoming)
+    val ids = HashSet<String>(existing.size)
+    val out = ArrayList<VaultAccount>(existing.size + plan.toImport.size)
     for (account in existing) {
         out.add(account)
-        keys.add(key(account))
         ids.add(account.id)
     }
-    var imported = 0
-    var skipped = 0
-    for (candidate in incoming) {
-        val k = key(candidate)
-        if (!keys.add(k)) {
-            skipped++
-            continue
-        }
+    for (candidate in plan.toImport) {
         var id = candidate.id
         if (id.isBlank() || !ids.add(id)) {
             // Keep the candidate id when possible; otherwise generate a fresh unique one.
@@ -173,9 +217,8 @@ fun mergeAccounts(
             }
         }
         out.add(candidate.copy(id = id, createdAt = if (candidate.createdAt > 0) candidate.createdAt else nowMillis))
-        imported++
     }
-    return MergeResult(out, imported, skipped)
+    return MergeResult(out, plan.toImport.size, plan.duplicates)
 }
 
 /** Build a VaultAccount from parsed otpauth params (fresh id). */

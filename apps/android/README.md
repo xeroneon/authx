@@ -1,11 +1,29 @@
-# apps/android — native AuthX client (M8)
+# apps/android — native AuthX client (v1.0.0)
 
 Kotlin + Jetpack Compose app for AuthX (`dev.xeroneon.authx`). Fully native — no WebView, no
 Capacitor, no network permission (CAMERA + normal USE_BIOMETRIC/USE_FINGERPRINT only). See
 [docs/PLAN.md](../../docs/PLAN.md) for the milestone plan and
 [docs/build-apk.md](../../docs/build-apk.md) for builds and signed releases.
 
-## What exists (M1–M8)
+## What exists (M1–M12)
+
+- **v1.0.0 additions (M10–M12):**
+  - **Importers & preview (M10):** `core/GoogleMigration.kt` decodes Google Authenticator
+    `otpauth-migration://` payloads (pure-Kotlin protobuf, QR/paste/file); `core/ExtraImports.kt`
+    parses Aegis plain JSON and 2FAS JSON (encrypted Aegis gives a clear error);
+    `core/Imports.kt` gains `ImportKind` values and `planImport`; every import previews new vs.
+    existing accounts in `ui/components/ImportPreviewDialog.kt` before writing. `core/BackupHealth.kt`
+    tracks `last_backup_at`; Settings shows `Backup health` and the vault list shows a stale-backup
+    nudge.
+  - **Privacy & polish (M11):** `core/PrivacyMode.kt` + Settings switch mask codes until tapped
+    (`Tap to reveal`) and hide tile codes (`Hidden — tap to open`); `platform/ClipboardSupport.kt`
+    flags code clips sensitive on API 33+ and adds `copyText`; `res/drawable/ic_tile_authx.xml`
+    is the Open Ring glyph; `ui/screens/AboutScreen.kt` + `core/AboutInfo.kt` provide the offline
+    About & licenses screen; `core/UnlockThrottle.kt` imposes escalating waits after repeated wrong
+    passphrases.
+  - **Hardening (M12):** `core/RobustnessTest.kt` fuzz/robustness tests (177 JVM tests total);
+    dependency locks (`app/gradle.lockfile`) and checksum verification
+    (`gradle/verification-metadata.xml`); real-device checklist in `docs/device-qa.md`.
 
 - **Appearance & accessibility (M8):** Settings → Appearance → `Material You colors` switch
   (off by default; Android 12+) uses `dynamicLightColorScheme`/`dynamicDarkColorScheme`

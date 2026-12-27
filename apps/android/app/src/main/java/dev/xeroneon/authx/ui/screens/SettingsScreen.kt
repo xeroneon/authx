@@ -40,8 +40,10 @@ import dev.xeroneon.authx.AuthXController
 import dev.xeroneon.authx.BuildConfig
 import dev.xeroneon.authx.ImportStage
 import dev.xeroneon.authx.core.Appearance
+import dev.xeroneon.authx.core.BackupHealth
 import dev.xeroneon.authx.core.ImportKind
 import dev.xeroneon.authx.core.KeystoreProtection
+import dev.xeroneon.authx.core.PrivacyMode
 import dev.xeroneon.authx.ui.components.GlyphButton
 import dev.xeroneon.authx.ui.components.GlyphKind
 import dev.xeroneon.authx.ui.components.PasswordField
@@ -229,8 +231,19 @@ fun SettingsScreen(controller: AuthXController) {
                 enabled = controller.dynamicColorSupported,
                 onCheckedChange = { controller.setDynamicColorEnabled(it) },
             )
+            SwitchRow(
+                title = "Privacy screen",
+                subtitle = PrivacyMode.settingsSubtitle(controller.privacyScreen),
+                checked = controller.privacyScreen,
+                enabled = true,
+                onCheckedChange = { controller.setPrivacyScreenEnabled(it) },
+            )
 
             SectionLabel("Backup")
+            InfoRow(
+                title = "Backup health",
+                subtitle = BackupHealth.status(controller.lastBackupAt, System.currentTimeMillis()),
+            )
             ActionRow(
                 title = "Export encrypted backup",
                 subtitle = "AES-256-GCM file protected by a backup passphrase you choose",
@@ -252,7 +265,7 @@ fun SettingsScreen(controller: AuthXController) {
             SectionLabel("Restore")
             ActionRow(
                 title = "Import file",
-                subtitle = "AuthX backup, Ente Auth encrypted export, or otpauth:// text export",
+                subtitle = "AuthX backup, Ente Auth, Aegis/2FAS plain JSON, Google Authenticator, or otpauth:// text",
                 onClick = {
                     controller.beginExternalFlow()
                     openFileLauncher.launch(arrayOf("*/*"))
@@ -261,10 +274,11 @@ fun SettingsScreen(controller: AuthXController) {
             )
 
             SectionLabel("About")
-            Text(
-                text = "AuthX ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+            ActionRow(
+                title = "About & licenses",
+                subtitle = "AuthX ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) · license, credits and source links",
+                onClick = { controller.openAbout() },
+                enabled = controller.busyLabel == null,
             )
             Text(
                 text = "Local-only vault · no INTERNET permission · codes never leave this device except in files you export.",

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import dev.xeroneon.authx.AuthXController
 import dev.xeroneon.authx.core.CodeFormat
 import dev.xeroneon.authx.core.OtpAlgorithms
+import dev.xeroneon.authx.core.GoogleMigration
 import dev.xeroneon.authx.core.OtpAuthParser
 import dev.xeroneon.authx.core.OtpType
 import dev.xeroneon.authx.core.VaultAccount
@@ -104,6 +105,11 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
     }
 
     fun submitLink() {
+        if (GoogleMigration.isMigrationUri(linkText)) {
+            val error = controller.importMigrationText(linkText)
+            if (error != null) formError = error else formError = null
+            return
+        }
         val parsed = try {
             OtpAuthParser.parse(linkText)
         } catch (e: IllegalArgumentException) {
@@ -330,7 +336,7 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                 OutlinedTextField(
                     value = linkText,
                     onValueChange = { linkText = it; formError = null; controller.clearSaveError() },
-                    label = { Text("otpauth:// link") },
+                    label = { Text("Link or migration") },
                     enabled = !controller.busy,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
@@ -340,7 +346,7 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                     modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(128.dp),
                 )
                 Text(
-                    text = "Accepts otpauth://totp/… or otpauth://hotp/… links with secret, issuer, digits, algorithm and (for HOTP) counter.",
+                    text = "Accepts otpauth://totp/… or otpauth://hotp/… links, or a Google Authenticator otpauth-migration:// QR link (multi-account imports are previewed first).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),

@@ -8,16 +8,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
+import dev.xeroneon.authx.core.AegisImport
 import dev.xeroneon.authx.core.Appearance
+import dev.xeroneon.authx.core.BackupHealth
 import dev.xeroneon.authx.core.EnteBackup
 import dev.xeroneon.authx.core.EnteImportException
+import dev.xeroneon.authx.core.GoogleMigration
 import dev.xeroneon.authx.core.ImportDetector
 import dev.xeroneon.authx.core.ImportKind
 import dev.xeroneon.authx.core.OtpAuthExporter
 import dev.xeroneon.authx.core.OtpAuthParams
 import dev.xeroneon.authx.core.OtpAuthTextParser
 import dev.xeroneon.authx.core.OtpType
+import dev.xeroneon.authx.core.ParsedOtpAccounts
+import dev.xeroneon.authx.core.PrivacyMode
+import dev.xeroneon.authx.core.TwoFasImport
 import dev.xeroneon.authx.core.UnlockedVault
+import dev.xeroneon.authx.core.UnlockThrottle
 import dev.xeroneon.authx.core.VaultAccount
 import dev.xeroneon.authx.core.VaultBackup
 import dev.xeroneon.authx.core.VaultCryptoException
@@ -25,6 +32,7 @@ import dev.xeroneon.authx.core.VaultManager
 import dev.xeroneon.authx.core.VaultPayload
 import dev.xeroneon.authx.core.accountFromParams
 import dev.xeroneon.authx.core.mergeAccounts
+import dev.xeroneon.authx.core.planImport
 import dev.xeroneon.authx.platform.BiometricVault
 import dev.xeroneon.authx.platform.ClipboardSupport
 import dev.xeroneon.authx.platform.VaultSession
@@ -47,6 +55,7 @@ sealed interface AppScreen {
     data object AddAccount : AppScreen
     data class EditAccount(val id: String) : AppScreen
     data object Settings : AppScreen
+    data object About : AppScreen
     data object ScanQr : AppScreen
 }
 
@@ -55,6 +64,14 @@ sealed interface ImportStage {
     /** An encrypted file was picked; waiting for its passphrase (with an optional retry error). */
     data class NeedsPassphrase(val kind: ImportKind, val error: String? = null) : ImportStage
 }
+
+/** Preview of a pending import: what would be added vs. skipped, awaiting confirmation. */
+data class ImportPreview(
+    val newCount: Int,
+    val duplicateCount: Int,
+    val sampleTitles: List<String>,
+    val note: String? = null,
+)
 
 /**
  * Holds the unlocked vault in memory and drives every screen transition. The vault is
@@ -68,6 +85,9 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
     private var active: UnlockedVault? = null
     private var externalFlowDepth = 0
     private var pendingImportText: String? = null
+    private var pendingImportAccounts: List<VaultAccount>? = null
+    private var pendingImportNote: String? = null
+    private val unlockThrottle = UnlockThrottle()
     private val prefs = appContext.getSharedPreferences("authx_prefs", Context.MODE_PRIVATE)
     private val biometric = BiometricVault(appContext)
     private var appStopped = false
@@ -93,9 +113,17 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
         private set
     var importStage by mutableStateOf<ImportStage>(ImportStage.Idle)
         private set
+    var importPreview by mutableStateOf<ImportPreview?>(null)
+        private set
 
     // Security settings / environment state
     var lockDelaySeconds by mutableStateOf(prefs.getInt(KEY_LOCK_DELAY, 0))
+        private set
+    /** Epoch millis of the last successful encrypted backup export (0 = never). */
+    var lastBackupAt by mutableStateOf(prefs.getLong(BackupHealth.KEY_LAST_BACKUP_AT, 0L))
+        private set
+    /** Hide codes in the account list / tile until each account is tapped (off by default). */
+    var privacyScreen by mutableStateOf(prefs.getBoolean(PrivacyMode.KEY_PRIVACY_SCREEN, false))
         private set
     /** Appearance: follow Material You wallpaper colors (Android 12+; off by default). */
     val dynamicColorSupported: Boolean get() = Appearance.dynamicColorSupported(Build.VERSION.SDK_INT)
@@ -145,21 +173,34 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
 
     fun unlock(passphrase: String) {
         if (busy) return
+        val waitMs = unlockThrottle.remainingMs()
+        if (waitMs > 0L) {
+            authError = "Too many attempts — try again in ${retrySeconds(waitMs)} s"
+            return
+        }
         busy = true
         authError = null
         scope.launch {
             val result = withContext(Dispatchers.Default) { runCatching { manager.unlock(passphrase) } }
             busy = false
             result.onSuccess { vault ->
+                unlockThrottle.onSuccess()
                 active = vault
                 accounts = vault.payload.accounts
                 VaultSession.update(vault.payload.accounts)
                 screen = AppScreen.VaultList
             }.onFailure {
-                authError = "Wrong passphrase or damaged vault"
+                val delayMs = unlockThrottle.onFailure()
+                authError = if (delayMs > 0L) {
+                    "Wrong passphrase or damaged vault — try again in ${delayMs / 1000L} s"
+                } else {
+                    "Wrong passphrase or damaged vault"
+                }
             }
         }
     }
+
+    private fun retrySeconds(ms: Long): Long = ((ms + 999L) / 1000L).coerceAtLeast(1L)
 
     /** Forget the data key, drop the payload and go back to the lock screen. */
     fun lock() {
@@ -175,6 +216,9 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
         transferError = null
         importStage = ImportStage.Idle
         pendingImportText = null
+        pendingImportAccounts = null
+        pendingImportNote = null
+        importPreview = null
         externalFlowDepth = 0
         appStopped = false
         pendingLockJob?.cancel()
@@ -260,6 +304,12 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
         ThemeStore.setDynamicColorEnabled(appContext, enabled)
     }
 
+    /** Toggle privacy screen (hide codes until tapped) in the vault list and tile. */
+    fun setPrivacyScreenEnabled(enabled: Boolean) {
+        privacyScreen = enabled
+        prefs.edit().putBoolean(PrivacyMode.KEY_PRIVACY_SCREEN, enabled).apply()
+    }
+
     /** Wrap the in-memory DEK under a new Keystore key (runs the system auth prompt). */
     fun enrollBiometric(activity: FragmentActivity) {
         if (!isUnlocked || busyLabel != null) return
@@ -320,6 +370,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
             val result = withContext(Dispatchers.Default) { runCatching { manager.unlockWithDek(dek) } }
             busy = false
             result.onSuccess { vault ->
+                unlockThrottle.onSuccess()
                 active = vault
                 accounts = vault.payload.accounts
                 VaultSession.update(vault.payload.accounts)
@@ -412,7 +463,20 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
         busyLabel = null
         importStage = ImportStage.Idle
         pendingImportText = null
+        pendingImportAccounts = null
+        pendingImportNote = null
+        importPreview = null
         screen = AppScreen.VaultList
+    }
+
+    fun openAbout() {
+        if (!isUnlocked) return
+        screen = AppScreen.About
+    }
+
+    fun closeAbout() {
+        if (!isUnlocked) return
+        screen = AppScreen.Settings
     }
 
     fun openScanner() {
@@ -557,6 +621,9 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
             }
             busyLabel = null
             result.onSuccess { count ->
+                val now = System.currentTimeMillis()
+                lastBackupAt = now
+                prefs.edit().putLong(BackupHealth.KEY_LAST_BACKUP_AT, now).apply()
                 notice = "Encrypted backup saved (${count} account${if (count != 1) "s" else ""})"
             }.onFailure {
                 transferError = "Couldn't write the backup file"
@@ -607,8 +674,15 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
                         importStage = ImportStage.NeedsPassphrase(kind, null)
                     }
                     ImportKind.OtpAuthText -> processTextImport(text)
+                    ImportKind.GoogleMigration -> processStructuredImport {
+                        GoogleMigration.parse(text)
+                    }
+                    ImportKind.AegisPlain -> processStructuredImport { AegisImport.parse(text) }
+                    ImportKind.TwoFasPlain -> processStructuredImport { TwoFasImport.parse(text) }
+                    ImportKind.AegisEncrypted ->
+                        transferError = "Encrypted Aegis backups aren't supported — export an unencrypted Aegis backup from Aegis"
                     ImportKind.Unknown ->
-                        transferError = "Unrecognized file — pick an AuthX backup, an Ente Auth export, or an otpauth:// text export"
+                        transferError = "Unrecognized file — pick an AuthX backup, Ente Auth export, Aegis/2FAS plain JSON, or otpauth:// text export"
                 }
             }
         }
@@ -617,6 +691,21 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
     fun cancelImportPassphrase() {
         importStage = ImportStage.Idle
         pendingImportText = null
+    }
+
+    fun confirmImportPreview() {
+        val incoming = pendingImportAccounts ?: return
+        val note = pendingImportNote
+        importPreview = null
+        pendingImportAccounts = null
+        pendingImportNote = null
+        mergeIntoVault(incoming, note)
+    }
+
+    fun cancelImportPreview() {
+        importPreview = null
+        pendingImportAccounts = null
+        pendingImportNote = null
     }
 
     fun submitImportPassphrase(passphrase: String) {
@@ -648,7 +737,7 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
                 if (payload.accounts.isEmpty()) {
                     notice = "No accounts found in that file"
                 } else {
-                    mergeIntoVault(payload.accounts)
+                    queueImport(payload.accounts, null)
                 }
             }.onFailure { e ->
                 when {
@@ -666,6 +755,9 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    private fun skippedNote(skipped: Int): String? =
+        if (skipped > 0) "${skipped} unsupported or unreadable entr${if (skipped == 1) "y" else "ies"} skipped" else null
+
     private fun processTextImport(text: String) {
         busyLabel = "Reading codes…"
         scope.launch {
@@ -678,14 +770,92 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
                     "No otpauth:// accounts found in that file"
                 }
             } else {
-                val extra = if (parsed.skipped > 0) {
-                    "${parsed.skipped} unreadable entr${if (parsed.skipped == 1) "y" else "ies"} skipped"
-                } else {
-                    null
-                }
-                mergeIntoVault(parsed.params.map { accountFromParams(it) }, extra)
+                queueImport(parsed.params.map { accountFromParams(it) }, skippedNote(parsed.skipped))
             }
         }
+    }
+
+    /** Parse a structured bulk export (Google migration / Aegis / 2FAS) off the main thread. */
+    private fun processStructuredImport(parse: () -> ParsedOtpAccounts) {
+        busyLabel = "Reading codes…"
+        scope.launch {
+            val result = withContext(Dispatchers.Default) { runCatching { parse() } }
+            busyLabel = null
+            result.onSuccess { parsed ->
+                if (parsed.params.isEmpty()) {
+                    transferError = if (parsed.skipped > 0) {
+                        "No supported accounts found (${parsed.skipped} entr${if (parsed.skipped == 1) "y" else "ies"} skipped)"
+                    } else {
+                        "No accounts found in that file"
+                    }
+                } else {
+                    queueImport(parsed.params.map { accountFromParams(it) }, skippedNote(parsed.skipped))
+                }
+            }.onFailure { e ->
+                transferError = e.message?.takeIf { it.isNotBlank() } ?: "Couldn't import that file"
+            }
+        }
+    }
+
+    /**
+     * Import a Google Authenticator migration URI scanned/pasted from the Add-account flow.
+     * Returns a user-facing error message, or null when a preview is shown (navigation moves
+     * to the vault list so the dialog appears over it).
+     */
+    fun importMigrationText(raw: String): String? {
+        if (!isUnlocked) return "Unlock AuthX first"
+        val parsed = try {
+            GoogleMigration.parse(raw)
+        } catch (e: IllegalArgumentException) {
+            return e.message ?: "Couldn't read that Google Authenticator QR code"
+        }
+        if (parsed.params.isEmpty()) {
+            return "No supported accounts found in that Google Authenticator QR code"
+        }
+        val current = active ?: return "Unlock AuthX first"
+        val incoming = parsed.params.map { accountFromParams(it) }
+        val plan = planImport(current.payload.accounts, incoming)
+        if (plan.toImport.isEmpty()) {
+            return "Nothing new — all ${plan.duplicates} account${if (plan.duplicates != 1) "s" else ""} already in the vault"
+        }
+        screen = AppScreen.VaultList
+        queueImport(incoming, skippedNote(parsed.skipped))
+        return null
+    }
+
+    /**
+     * Show the import preview for new accounts; when every incoming account is already in
+     * the vault (or the list is empty), set the same summary notice as before instead.
+     */
+    private fun queueImport(incoming: List<VaultAccount>, extraNote: String?) {
+        val current = active ?: return
+        if (incoming.isEmpty()) {
+            notice = "No accounts found"
+            return
+        }
+        val plan = planImport(current.payload.accounts, incoming)
+        if (plan.toImport.isEmpty()) {
+            notice = if (plan.duplicates > 0) {
+                "Nothing new — all ${plan.duplicates} account${if (plan.duplicates != 1) "s" else ""} already in the vault"
+            } else {
+                "No accounts found"
+            }
+            return
+        }
+        pendingImportAccounts = incoming
+        pendingImportNote = extraNote
+        importPreview = ImportPreview(
+            newCount = plan.toImport.size,
+            duplicateCount = plan.duplicates,
+            sampleTitles = plan.toImport.take(6).map { previewTitle(it) },
+            note = extraNote,
+        )
+    }
+
+    private fun previewTitle(account: VaultAccount): String {
+        val title = account.title()
+        val subtitle = account.subtitle()
+        return if (subtitle.isNotEmpty()) "$title — $subtitle" else title
     }
 
     private fun mergeIntoVault(incoming: List<VaultAccount>, extraNote: String? = null) {

@@ -1,6 +1,6 @@
 # AuthX — Architecture & Plan
 
-**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26** · **M6 shipped 2026-12-26** · **M7 shipped 2026-12-26** · **M8 shipped 2026-12-26** · **M9 shipped 2026-12-26**
+**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26** · **M6 shipped 2026-12-26** · **M7 shipped 2026-12-26** · **M8 shipped 2026-12-26** · **M9 shipped 2026-12-26** · **M10–M12 shipped 2026-12-26 (v1.0.0)**
 **Date:** 2026-12-25
 **Working name:** AuthX (workspace `~/.t3/projects/authx`)
 
@@ -19,10 +19,10 @@ import/export — no backend, no network permission.
 | D1 | Platform | **Fully native Android** — Kotlin + Jetpack Compose, Material 3, `dev.xeroneon.authx`, minSdk 26 / compile+target 36. No Capacitor, no WebView, no PWA. |
 | D2 | Architecture | **Local-only vault.** No server, no account, no sync service. The app ships **no INTERNET permission**; seeds can only leave via a user-initiated export file. |
 | D3 | Crypto at rest | Random 256-bit data key (DEK) encrypts the vault (AES-256-GCM, 128-bit tag, per-save random IV); the DEK is wrapped by a PBKDF2-HMAC-SHA256 passphrase key (210 000 iterations, 16-byte salt) in the vault envelope. Since M3 the same DEK can **also** be wrapped by an Android Keystore AES-256-GCM key that requires user authentication per use (BiometricPrompt `CryptoObject`; biometrics and, on API 30+, device credential) — stored in `filesDir/vault/biometric.json`, bound to the vault's KDF salt. The passphrase remains the portable fallback; changing the passphrase re-wraps the DEK with a new salt and turns biometric unlock off (re-enable in Settings). Since M6 the Keystore key is requested in StrongBox on API 28+ devices that advertise it (falling back to TEE/software), and Settings reports the key's backing from `KeyInfo` (see `SECURITY.md`). |
-| D4 | Import / export | QR scan from camera (CameraX + ZXing core), `otpauth://` paste, **Ente Auth import** (encrypted export v1 via Argon2id + libsodium secretstream, or plain-text/HTML `otpauth://` export), and AuthX's own backup file. Export: encrypted backup JSON (own backup passphrase, preferred) + plain `otpauth://` list behind an explicit warning. Since M5 `otpauth://hotp` links are supported (a non-negative `counter` is required); plain-text export writes `otpauth://hotp/...&counter=N` for HOTP accounts. |
+| D4 | Import / export | QR scan from camera (CameraX + ZXing core), `otpauth://` paste, **Google Authenticator migration** (`otpauth-migration://`, pure-Kotlin protobuf; TOTP/HOTP, 6/8 digits, SHA1/SHA256/SHA512; unsupported entries skipped), **Aegis plain JSON** and **2FAS JSON** imports, **Ente Auth import** (encrypted export v1 via Argon2id + libsodium secretstream, or plain-text/HTML `otpauth://` export), and AuthX's own backup file. Any import that finds new accounts first shows an **Import preview** (new count · already-in-vault count · sample titles) and writes only after the user confirms; duplicates are skipped on (type, secret, issuer, label). Encrypted Aegis exports (scrypt) are rejected with a clear message. Export: encrypted backup JSON (own backup passphrase, preferred) + plain `otpauth://` list behind an explicit warning. Since M5 `otpauth://hotp` links are supported (a non-negative `counter` is required); plain-text export writes `otpauth://hotp/...&counter=N` for HOTP accounts. |
 | D5 | Open source & distribution | AGPL-3.0 from day 1: Forgejo `xeroneon/authx` + public GitHub mirror. Signed APKs published to public Forgejo `xeroneon/authx-releases`, Obtainium-compatible (tag `android-v<semver>`, asset `authx-native-v<semver>.apk`, versionCode `major*10000+minor*100+patch`). Release builds are R8-minified (`isMinifyEnabled`/`isShrinkResources`; keep rules in `app/proguard-rules.pro`). |
 | D6 | Third-party code | No Google/Play services, no Firebase, no analytics, no network stack (no OkHttp in the app). Only standard AndroidX + Compose + androidx.biometric/fragment (BiometricPrompt) + CameraX (preview/analysis) + ZXing core (QR decode) + BouncyCastle (Argon2id only, for Ente exports). M4's AutofillService and Quick Settings tile use platform APIs only; the manifest declares a launcher `<queries>` intent so app labels can be read for ranking (no `QUERY_ALL_PACKAGES`, no permissions). M7 bundles service brand glyph path data from Simple Icons (CC0-1.0) in `ui/theme/BrandGlyphs.kt` — compiled in, no runtime fetch (attribution in `CREDITS.md`). |
-| D7 | Appearance & accessibility | AuthX teal/ink is the default theme; an optional **Material You colors** switch (Settings → Appearance, off by default) uses the Android 12+ system dynamic palette (`dynamicLightColorScheme`/`dynamicDarkColorScheme`), persisted in `authx_prefs` (`dynamic_color`) and honored by the main app and autofill auth activity. Light/dark always follows the system. Single-choice controls expose radio semantics, the appearance toggle exposes switch semantics, and interactive targets are at least 48dp tall; themed (monochrome) launcher-icon support stays required. |
+| D7 | Appearance & accessibility | AuthX teal/ink is the default theme; an optional **Material You colors** switch (Settings → Appearance, off by default) uses the Android 12+ system dynamic palette (`dynamicLightColorScheme`/`dynamicDarkColorScheme`), persisted in `authx_prefs` (`dynamic_color`) and honored by the main app and autofill auth activity. Light/dark always follows the system. Single-choice controls expose radio semantics, the appearance toggle exposes switch semantics, and interactive targets are at least 48dp tall; themed (monochrome) launcher-icon support stays required. Since M11 a **Privacy screen** switch (`authx_prefs`/`privacy_screen`, off by default) masks codes until tapped and hides tile codes; since M10 backup health is tracked in `authx_prefs` (`last_backup_at`). |
 
 ### Build status
 
@@ -492,7 +492,109 @@ import/export — no backend, no network permission.
     3,646,660 B, SHA-256
     `aa45b6dfd6b34081e3dbe501f3d27a6c8c6d9279b6b6e27682184e6a97ce2bfb`, commit `74192ea`,
     release id 181 on `xeroneon/authx-releases`, verified anonymously).
-- **Next: backlog** (none open — hardware-backed notes shipped in M6). **Play Store
+- **M10 — importers, import preview, backup health. shipped 2026-12-26 (v1.0.0).**
+  - `core/GoogleMigration.kt`: pure-Kotlin decoder for Google Authenticator's
+    `otpauth-migration://offline?data=…` payload (URL-safe/base64 accepted, minimal
+    protobuf wire reader for MigrationPayload/OtpParameters with unknown-field skipping;
+    TOTP/HOTP, 6/8 digits, SHA1/SHA256/SHA512, counter; unsupported entries counted as
+    skipped; malformed input → IllegalArgumentException with a short message). Added
+    `Base32.encode(bytes)` (no padding) for GA's raw secret bytes. Verified in Add account
+    → Scan QR and Paste link, and via Settings → Import file.
+  - `core/ExtraImports.kt`: tolerant **Aegis plain JSON** (`db.entries`, `info.secret/algo/
+    digits/period/counter`, name/issuer normalization, steam/unknown skipped) and **2FAS
+    JSON** (`services[].otp.token/account/issuer/period/digits/algorithm`, HOTP counter,
+    legacy top-level secret) parsers; encrypted Aegis (`db` is a string) is detected and
+    rejected with “Encrypted Aegis backups aren't supported — export an unencrypted Aegis
+    backup from Aegis”. `ImportKind` extended with `AegisPlain`, `AegisEncrypted`,
+    `TwoFasPlain`, `GoogleMigration`; `ImportDetector` unchanged for existing kinds.
+  - **Import preview:** core `planImport(existing, incoming) → ImportPlan(toImport,
+    duplicates)` shares the merge key with `mergeAccounts`. Controller `ImportPreview`
+    state holds incoming accounts + counts + up to 6 sample titles; every new import path
+    (text, Google migration file/link, Aegis, 2FAS, decrypted AuthX backup, decrypted Ente
+    export) goes through `queueImport` and shows the shared `ImportPreviewDialog` (rendered
+    from AuthXApp so it works over Settings, vault, paste form or scanner). Nothing is
+    written until “Import N”; Cancel leaves the vault untouched; all-duplicate imports
+    still show the old “Nothing new — all N accounts already in the vault” notice.
+  - **Backup health:** `core/BackupHealth.kt` (`last_backup_at`, relative status, 7-day
+    stale threshold, nudge text). Successful encrypted export records the timestamp;
+    Settings → Backup adds a `Backup health` `InfoRow`; the vault list shows a clickable
+    nudge when there is no encrypted backup yet or it is ≥7 days old. Plain-text exports
+    do not update the timestamp.
+  - Emulator QA (Android 14, signed release over v0.9.0 keeping 6-account vault): started
+    “No encrypted backup yet” nudge + Settings `Never`; exported encrypted backup with a
+    passphrase through SAF → notice “Encrypted backup saved (6 accounts)”, Settings
+    `Backup health` `Last backup: just now`, vault nudge gone. Aegis preview (`2 new
+    accounts will be imported`, sample titles, `1 unsupported or unreadable entry skipped`)
+    → Cancel left vault at 6; Aegis confirm → 8; 2FAS confirm → 10; Google migration file
+    confirm (2 new, 1 MD5 entry skipped) → 12; re-import 2FAS → `Nothing new — all 2
+    accounts already in the vault`; encrypted Aegis error shown; paste-link migration URI
+    (1 new `Paste Test — paste@example.com`) previewed → 13, repeat paste showed `Nothing
+    new — all 1 account already in the vault`; deleted GitHub then imported the exported
+    AuthX backup with its passphrase → preview `1 new account will be imported · 5 already
+    in your vault` → `Imported 1 account · skipped 5 duplicates` → back to 13 accounts.
+    Not exercised: camera QR scanning of a real GA QR (same `GoogleMigration.parse` path
+    covered by paste/file + JVM tests), real Aegis/2FAS exports from their apps.
+- **M11 — privacy screen, sensitive clipboard, tile glyph, About & licenses, unlock
+  throttling. shipped 2026-12-26 (v1.0.0).**
+  - **Privacy screen:** `core/PrivacyMode.kt` (`KEY_PRIVACY_SCREEN="privacy_screen"`,
+    settings subtitles, `maskCode`, tile text), persisted in `authx_prefs`; controller
+    `privacyScreen`/`setPrivacyScreenEnabled`; Settings → Appearance switch row. Vault
+    cards mask the code as `••• •••` / `•••• ••••` / `••••• •••••` and show a `Tap to
+    reveal` pill until tapped; first tap reveals only that account, second tap copies;
+    revealed state resets on lock/relock. HOTP counter + `Next code` remain visible. The
+    Quick Settings tile reads the same pref and shows `Hidden — tap to open`, copying
+    nothing and opening the app when tapped (locked tile unchanged; normal tile still
+    shows the first code).
+  - **Clipboard:** `ClipboardSupport.copyCode` flags clips with
+    `ClipDescription.EXTRA_IS_SENSITIVE` on API 33+ (system clipboard previews don't show
+    the code) while keeping 30 s auto-clear; added `copyText()` for non-secret URLs.
+  - **Quick Settings tile glyph:** `res/drawable/ic_tile_authx.xml` replaced with the
+    Open Ring mark scaled to 24dp (arc + head dot + keyhole, single-colour white).
+  - **About & licenses:** `core/AboutInfo.kt` + `ui/screens/AboutScreen.kt` +
+    `AppScreen.About` (open from Settings → About → About & licenses, Back returns to
+    Settings): version/build, description, privacy line, AGPL-3.0 license + URL, Simple
+    Icons CC0 credit, Forgejo and GitHub source URLs with Copy buttons (`copyText`, local
+    feedback, no network).
+  - **Unlock throttling:** `core/UnlockThrottle.kt` — first two wrong passphrase attempts
+    fail immediately; 3rd imposes 5 s, 4th 15 s, 5th+ 30 s; attempts during the window
+    return `Too many attempts — try again in N s` without running PBKDF2; success resets.
+    Applied to passphrase unlock (not biometric unlock); in-memory only (app restart
+    clears it). `AuthXController.unlock`/`unlockWithDek` updated.
+  - Emulator QA: Privacy screen on → every visible card masked + `Tap to reveal` and no
+    live digits (scroll also checked), tapping a card revealed exactly one code and left
+    others hidden; lock/re-unlock re-hid all; Settings subtitle changed Off/On; Quick
+    Settings showed `AuthX, Hidden — tap to open`, click opened app; with privacy off the
+    tile showed `AuthX, 1684 8329 · 2FAS HOTP #5`. About screen showed `Version 1.0.0
+    (build 10000)`, AGPL, Simple Icons credit, source URLs; Copy URL pasted into the
+    vault search field (`https://www.gnu.org/licenses/agpl-3.0.html`) and search cleared.
+    Throttle: wrong #1/#2 → plain wrong message; #3 → `Wrong passphrase or damaged vault —
+    try again in 5 s`; immediate retry in the window → `Too many attempts — try again in N
+    s`; after waiting, correct passphrase unlocked to 13 accounts. Not exercised: tile
+    glyph pixels (text/state verified via uiautomator; XML compiled), sensitivity flag in
+    system clipboard preview on a real Android 13+ device, TalkBack/200% text.
+- **M12 — robustness tests, build integrity, device QA checklist. shipped 2026-12-26
+  (v1.0.0).**
+  - `core/RobustnessTest.kt` adds deterministic seeded fuzz-style checks:
+    `ImportDetector` never throws on 600 random strings + 5000-deep JSON opener;
+    `OtpAuthParser`, `GoogleMigration` (random URIs + random base64 protobuf bytes),
+    `AegisImport`, `TwoFasImport` throw only typed IllegalArgumentException on malformed
+    input; `OtpAuthTextParser`/`QrDecoder` never throw; malformed AuthX backups throw
+    VaultCryptoException and malformed Ente files EnteImportException; `planImport`
+    matches merge semantics. Totals: **177 JVM tests** (143 prior + GoogleMigration 8 +
+    ExtraImports 7 + BackupHealth 4 + UnlockThrottle 4 + PrivacyMode 4 + Robustness 7).
+  - **Build integrity:** `dependencyLocking { lockAllConfigurations() }` in
+    `apps/android/app/build.gradle.kts` with committed `app/gradle.lockfile` (265 lines),
+    and committed `gradle/verification-metadata.xml` (~3370 lines of SHA-256 checksums)
+    covering app deps, plugin classpath, aapt2 and lint-vital's detached configuration
+    (generated with `--write-verification-metadata sha256 :app:testDebugUnitTest` plus
+    `:app:lintVitalAnalyzeRelease`; verify by running the normal build — lint failed once
+    until lint's artifacts were included). No new runtime dependencies.
+  - **Device QA:** `docs/device-qa.md` checklist for what the API-34 emulator can't cover:
+    StrongBox/TEE key, real fingerprint/face, themed monochrome launcher icon, QS tile UI,
+    real GA camera QR, third-party autofill fields, API 26–30 paths. This host has only the
+    API-34 image and no phone attached, so those items remain pending real hardware.
+  - Release line after publish.
+- **Next: backlog** (none open — all extra suggestions implemented in v1.0.0). **Play Store
   distribution: skipped for now (owner decision, 2026-12-26)** — stay Forgejo / Obtainium.
   Any cloud sync remains a new product decision (would add a network permission).
 
@@ -508,6 +610,12 @@ import/export — no backend, no network permission.
 - **M8 — Material You appearance option + accessibility pass.** DONE 2026-12-26 (see above);
   launcher icon concepts await pick in `docs/icon-concepts/`.
 - **M9 — launcher icon redesign (Open Ring).** DONE 2026-12-26 (see above).
+- **M10 — importers (Google migration, Aegis, 2FAS), import preview, backup health.**
+  DONE 2026-12-26 (see above).
+- **M11 — privacy screen, sensitive clipboard, tile glyph, About & licenses, unlock
+  throttling.** DONE 2026-12-26 (see above).
+- **M12 — parser robustness tests, dependency verification/locks, device QA checklist.**
+  DONE 2026-12-26 (see above).
 - **Play Store distribution:** skipped for now (owner decision, 2026-12-26).
 - **Backlog:** none open. Cloud sync remains a new product decision (would add a network
   permission).

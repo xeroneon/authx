@@ -44,6 +44,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.xeroneon.authx.AuthXController
+import dev.xeroneon.authx.core.GoogleMigration
 import dev.xeroneon.authx.core.OtpAuthParser
 import dev.xeroneon.authx.core.QrDecoder
 import dev.xeroneon.authx.ui.components.GlyphButton
@@ -75,8 +76,15 @@ fun QrScannerScreen(controller: AuthXController) {
                 onDecoded = { raw ->
                     if (!handled) {
                         val text = raw.trim()
-                        if (!text.regionMatches(0, "otpauth://", 0, "otpauth://".length, ignoreCase = true)) {
-                            message = "That QR code isn't an otpauth:// link"
+                        if (GoogleMigration.isMigrationUri(text)) {
+                            val error = controller.importMigrationText(text)
+                            if (error != null) {
+                                message = error
+                            } else {
+                                handled = true
+                            }
+                        } else if (!text.regionMatches(0, "otpauth://", 0, "otpauth://".length, ignoreCase = true)) {
+                            message = "That QR code isn't an otpauth:// or Google Authenticator migration link"
                         } else {
                             try {
                                 val params = OtpAuthParser.parse(text)
@@ -113,7 +121,7 @@ fun QrScannerScreen(controller: AuthXController) {
             ) {
                 Text("Camera access needed", style = MaterialTheme.typography.titleLarge, color = Color.White)
                 Text(
-                    text = "AuthX uses the camera only to scan otpauth:// QR codes. Nothing is recorded or uploaded — the app has no INTERNET permission.",
+                    text = "AuthX uses the camera only to scan otpauth:// or Google Authenticator migration QR codes. Nothing is recorded or uploaded — the app has no INTERNET permission.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color(0xFFB8C2CC),
                     textAlign = TextAlign.Center,

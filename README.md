@@ -1,6 +1,6 @@
 # AuthX
 
-Private, **fully native** Android authenticator (TOTP) — a self-owned replacement for Ente
+Private, **fully native** Android authenticator (TOTP & HOTP) — a self-owned replacement for Ente
 Auth. No account, no server, no cloud: the vault and every secret stay encrypted on the device.
 
 - **App:** Kotlin + Jetpack Compose, Material 3, `dev.xeroneon.authx` — no Capacitor, no WebView.
@@ -13,12 +13,13 @@ Auth. No account, no server, no cloud: the vault and every secret stay encrypted
 
 Design and decisions: [docs/PLAN.md](docs/PLAN.md).
 Building / signing an APK: [docs/build-apk.md](docs/build-apk.md).
+Real-device & old-API checklist: [docs/device-qa.md](docs/device-qa.md).
 
 ## Repo layout
 
 ```
 apps/android/    Native Android app (:app, Kotlin + Compose, minSdk 26 / target 36)
-docs/            PLAN.md (source of truth), build-apk.md
+docs/            PLAN.md (source of truth), build-apk.md, device-qa.md
 ```
 
 ## Status
@@ -61,7 +62,23 @@ M1–M3 shipped:
   (off by default, Android 12+) makes AuthX follow the wallpaper/system dynamic palette in
   light and dark mode; the main vault, lock/autofill auth screens and backdrop all follow it.
   Single-choice pills expose radio semantics with 48 dp targets; the appearance row is a
-  proper switch. Launcher icon redesign: three concepts are drawn in
-  [docs/icon-concepts/](docs/icon-concepts/README.md) awaiting a pick (not yet applied).
+  proper switch. Rejected launcher icon concepts (B/C) are archived in
+  [docs/icon-concepts/](docs/icon-concepts/README.md) (Option A applied in M9).
+
+- **Imports & backup health (M10):** **Google Authenticator migration QR/link** import
+  (`otpauth-migration://`, pure-Kotlin protobuf parser, works from Scan QR, Paste link or a
+  file), **Aegis plain JSON** and **2FAS JSON** importers, encrypted-Aegis clear error, and an
+  **import preview** dialog showing new vs. already-in-vault accounts before anything is
+  written. Settings → Backup → **Backup health** shows the last encrypted-backup time; a vault
+  banner nudges when there is no encrypted backup yet or it is >7 days old.
+- **Privacy & polish (M11):** **Privacy screen** hides all codes in the account list and
+  Quick Settings tile until tapped to reveal; copied codes are flagged sensitive on Android
+  13+; Quick Settings tile uses the Open Ring glyph; offline **About & licenses** screen
+  (version, AGPL-3.0, Simple Icons credit, copyable Forgejo/GitHub source URLs); escalating
+  failed-passphrase throttling (3rd wrong → 5 s, 4th → 15 s, then 30 s).
+- **Hardening (M12):** deterministic malformed-input robustness tests across the parsers
+  (177 JVM tests total), Gradle dependency checksum verification
+  (`gradle/verification-metadata.xml`) + dependency locks (`app/gradle.lockfile`), plus a
+  real-device/old-API checklist in [docs/device-qa.md](docs/device-qa.md).
 
 Backlog: none open — see [docs/PLAN.md](docs/PLAN.md).

@@ -1,15 +1,18 @@
 package dev.xeroneon.authx.platform
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PersistableBundle
 
 /**
- * Copies a code to the clipboard and clears it again after 30 seconds if it is still the
- * primary clip. Shared by the vault screen and the Quick Settings tile.
+ * Clipboard helpers shared by the vault screen, Quick Settings tile and About screen.
+ * Code copies are flagged sensitive on Android 13+ (so clipboard previews don't show the
+ * code) and cleared again after 30 seconds if the clipboard still holds that exact code.
  */
 object ClipboardSupport {
 
@@ -20,7 +23,9 @@ object ClipboardSupport {
     fun copyCode(context: Context, code: String) {
         val appContext = context.applicationContext
         val clipboard = appContext.getSystemService(ClipboardManager::class.java) ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("AuthX code", code))
+        val clip = ClipData.newPlainText("AuthX code", code)
+        markSensitive(clip)
+        clipboard.setPrimaryClip(clip)
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed({
             val current = try {
@@ -40,5 +45,21 @@ object ClipboardSupport {
                 }
             }
         }, CLEAR_AFTER_MS)
+    }
+
+    /** Copy non-secret text (e.g. a source-code URL) without the 30 s auto-clear. */
+    fun copyText(context: Context, label: String, text: String) {
+        val clipboard = context.applicationContext.getSystemService(ClipboardManager::class.java) ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+    }
+
+    private fun markSensitive(clip: ClipData) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        try {
+            val extras = PersistableBundle()
+            extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            clip.description.extras = extras
+        } catch (_: Exception) {
+        }
     }
 }

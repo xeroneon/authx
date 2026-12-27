@@ -58,8 +58,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.xeroneon.authx.AuthXController
+import dev.xeroneon.authx.core.BackupHealth
 import dev.xeroneon.authx.core.CodeFormat
 import dev.xeroneon.authx.core.IssuerBadges
+import dev.xeroneon.authx.core.PrivacyMode
 import dev.xeroneon.authx.core.VaultAccount
 import dev.xeroneon.authx.core.filterAccounts
 import dev.xeroneon.authx.core.foldersOf
@@ -95,6 +97,10 @@ fun VaultScreen(controller: AuthXController) {
     val folders = remember(controller.accounts) { foldersOf(controller.accounts) }
     var query by remember { mutableStateOf("") }
     var selectedFolder by remember { mutableStateOf<String?>(null) }
+    var revealed by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(controller.privacyScreen) {
+        if (!controller.privacyScreen) revealed = emptySet()
+    }
     val activeFolder = selectedFolder?.let { sel -> folders.firstOrNull { it.equals(sel, ignoreCase = true) } }
     val visible = remember(allAccounts, query, activeFolder) {
         filterAccounts(allAccounts, query, activeFolder)
@@ -151,6 +157,11 @@ fun VaultScreen(controller: AuthXController) {
 
             if (controller.autoTimeOff) {
                 AutoTimeWarning()
+            }
+            if (allAccounts.isNotEmpty()) {
+                BackupHealth.nudge(controller.lastBackupAt, nowMillis)?.let { nudge ->
+                    BackupNudge(text = nudge, onClick = { controller.openSettings() })
+                }
             }
 
             if (allAccounts.isEmpty()) {
@@ -245,16 +256,22 @@ fun VaultScreen(controller: AuthXController) {
                                 (((periodMs - nowMillis % periodMs) + 999) / 1000).toInt()
                             }
                             val periodIndex = if (account.isHotp) 0L else nowMillis / periodMs
+                            val hidden = controller.privacyScreen && account.id !in revealed
                             AccountCard(
                                 account = account,
                                 code = code,
+                                hidden = hidden,
                                 periodMs = periodMs,
                                 periodIndex = periodIndex,
                                 secondsLeft = secondsLeft,
                                 copied = copiedId == account.id,
                                 onClick = {
-                                    controller.copyCode(code)
-                                    copiedId = account.id
+                                    if (hidden) {
+                                        revealed = revealed + account.id
+                                    } else {
+                                        controller.copyCode(code)
+                                        copiedId = account.id
+                                    }
                                 },
                                 onEdit = { controller.openEdit(account.id) },
                                 onNextCode = { controller.advanceHotpCounter(account.id) },
@@ -291,6 +308,24 @@ private fun AutoTimeWarning() {
     ) {
         Text(
             text = "Automatic date & time is off — codes may be wrong if this device's clock drifts.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+        )
+    }
+}
+
+@Composable
+private fun BackupNudge(text: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 4.dp),
+    ) {
+        Text(
+            text = text,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
@@ -407,6 +442,7 @@ private fun TotpProgressRail(periodMs: Long, periodIndex: Long) {
 private fun AccountCard(
     account: VaultAccount,
     code: String,
+    hidden: Boolean,
     periodMs: Long,
     periodIndex: Long,
     secondsLeft: Int,
@@ -464,16 +500,22 @@ private fun AccountCard(
                 modifier = Modifier.fillMaxWidth().padding(start = 2.dp, end = 6.dp, top = 14.dp),
             ) {
                 Text(
-                    text = CodeFormat.format(code),
+                    text = if (hidden) PrivacyMode.maskCode(account.digits) else CodeFormat.format(code),
                     style = MaterialTheme.typography.headlineMedium.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 2.5.sp,
                     ),
-                    color = if (copied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    color = when {
+                        hidden -> MaterialTheme.colorScheme.onSurfaceVariant
+                        copied -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
                     modifier = Modifier.weight(1f),
                 )
-                if (copied) {
+                if (hidden) {
+                    StatusPill(text = "Tap to reveal", emphasized = false)
+                } else if (copied) {
                     StatusPill(text = "Copied", emphasized = true)
                 } else if (!account.isHotp) {
                     StatusPill(text = "${secondsLeft}s", emphasized = false)

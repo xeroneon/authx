@@ -2,6 +2,7 @@ package dev.xeroneon.authx.tile
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -11,6 +12,7 @@ import android.widget.Toast
 import dev.xeroneon.authx.MainActivity
 import dev.xeroneon.authx.R
 import dev.xeroneon.authx.core.CodeFormat
+import dev.xeroneon.authx.core.PrivacyMode
 import dev.xeroneon.authx.core.sortAccounts
 import dev.xeroneon.authx.platform.ClipboardSupport
 import dev.xeroneon.authx.platform.VaultSession
@@ -25,7 +27,8 @@ import kotlinx.coroutines.launch
 /**
  * Quick Settings tile: while the vault is unlocked in the running app it shows the first
  * account's live code (and tapping copies it); when locked it says so and tapping opens the
- * app to unlock.
+ * app to unlock. With the privacy screen enabled it never shows a code on the tile and
+ * tapping opens the app instead of copying.
  */
 class AuthxTileService : TileService() {
 
@@ -51,6 +54,10 @@ class AuthxTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
+        if (privacyEnabled()) {
+            openApp()
+            return
+        }
         val accounts = VaultSession.accountsSnapshot()
         val first = accounts?.let { sortAccounts(it).firstOrNull() }
         if (first != null) {
@@ -66,6 +73,10 @@ class AuthxTileService : TileService() {
         openApp()
     }
 
+    private fun privacyEnabled(): Boolean =
+        getSharedPreferences("authx_prefs", Context.MODE_PRIVATE)
+            .getBoolean(PrivacyMode.KEY_PRIVACY_SCREEN, false)
+
     private fun renderTile() {
         val tile = qsTile ?: return
         try {
@@ -75,6 +86,9 @@ class AuthxTileService : TileService() {
             if (accounts == null) {
                 tile.state = Tile.STATE_INACTIVE
                 tile.subtitle = "Locked — tap to open"
+            } else if (privacyEnabled()) {
+                tile.state = Tile.STATE_ACTIVE
+                tile.subtitle = PrivacyMode.TILE_HIDDEN_SUBTITLE
             } else {
                 val first = sortAccounts(accounts).firstOrNull()
                 if (first == null) {

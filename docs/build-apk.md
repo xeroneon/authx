@@ -108,3 +108,29 @@ https://git.xeroneon.dev/xeroneon/authx-releases
 
 Source type Forgejo, regex `[.]apk`, version by tag name. Or sideload
 `authx-native-v<semver>.apk` directly.
+
+## 6. Build integrity (dependency locks + checksum verification)
+
+The build verifies every dependency, plugin, Gradle-internal artifact (aapt2) and lint
+artifact against committed SHA-256 checksums, and resolves dependencies from committed
+lockfiles:
+
+- `apps/android/gradle/verification-metadata.xml` — Gradle dependency verification
+  metadata (default verify mode; an unlisted or modified artifact fails the build).
+- `apps/android/app/gradle.lockfile` and `apps/android/settings-gradle.lockfile` — written
+  because `app/build.gradle.kts` enables `dependencyLocking { lockAllConfigurations() }`.
+
+After an intentional dependency or plugin version change, regenerate both and commit the
+results:
+
+```bash
+cd ~/.t3/projects/authx/apps/android
+./gradlew --no-daemon :app:dependencies --write-locks
+./gradlew --no-daemon --write-verification-metadata sha256 \
+  :app:testDebugUnitTest :app:lintVitalAnalyzeRelease
+```
+
+Then run the normal test + release build (no flags) to confirm verification passes;
+`:app:testDebugUnitTest` is not enough on its own — `assembleRelease` runs
+`lintVitalAnalyzeRelease`, whose detached configuration (lint 31.x + aapt2) also needs
+checksum entries. Do not disable verification or commit generated build outputs.

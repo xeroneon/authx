@@ -3,9 +3,9 @@
 **Selected 2026-12-26: Option A — Open Ring.** Applied to `res/drawable/ic_launcher_background.xml`,
 `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`; `mipmap-anydpi-v26/ic_launcher[_round].xml`
 keep background+foreground only and new `mipmap-anydpi-v33/ic_launcher[_round].xml` add the
-`<monochrome>` layer for Android 13+ themed icons. Shipped in Android v0.9.0. B (Six Code) and C
-(Arch A) stay here as unused alternatives for the record. The Quick Settings tile icon
-(`res/drawable/ic_tile_authx.xml`) is still the stock lock glyph — not part of this pass.
+`<monochrome>` layer for Android 13+ themed icons. In M11 the Quick Settings tile icon
+(`res/drawable/ic_tile_authx.xml`) was redrawn as the same Open Ring mark in single-colour
+white (24dp). Shipped in Android v0.9.0.
 
 Three directions authored on the 108×108 adaptive-icon viewport (centre 54,54; safe circle
 r=33) using AuthX tokens (`#0F766E` teal, `#2DD4BF` bright, `#99F6E4` mint, `#070E14`/
