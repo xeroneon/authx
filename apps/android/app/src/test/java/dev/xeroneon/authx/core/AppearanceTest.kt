@@ -8,33 +8,50 @@ import org.junit.Test
 class AppearanceTest {
 
     @Test
-    fun dynamicColorSupportStartsAtAndroid12() {
-        assertFalse(Appearance.dynamicColorSupported(26))
-        assertFalse(Appearance.dynamicColorSupported(30))
-        assertTrue(Appearance.dynamicColorSupported(31))
-        assertTrue(Appearance.dynamicColorSupported(34))
-        assertTrue(Appearance.dynamicColorSupported(36))
-        assertEquals(31, Appearance.DYNAMIC_COLOR_MIN_SDK)
+    fun dynamicAccentSupportStartsAtAndroid12() {
+        assertFalse(Appearance.dynamicAccentSupported(26))
+        assertFalse(Appearance.dynamicAccentSupported(30))
+        assertTrue(Appearance.dynamicAccentSupported(31))
+        assertTrue(Appearance.dynamicAccentSupported(34))
+        assertTrue(Appearance.dynamicAccentSupported(36))
+        assertEquals(31, Appearance.DYNAMIC_ACCENT_MIN_SDK)
     }
 
     @Test
-    fun subtitleCoversUnsupportedOffAndOn() {
-        val unsupported = Appearance.dynamicColorSubtitle(supported = false, enabled = true)
+    fun themeModeParsesAndDefaultsToSystem() {
+        assertEquals(Appearance.ThemeMode.SYSTEM, Appearance.ThemeMode.fromPref(null))
+        assertEquals(Appearance.ThemeMode.SYSTEM, Appearance.ThemeMode.fromPref("nope"))
+        assertEquals(Appearance.ThemeMode.SYSTEM, Appearance.ThemeMode.fromPref("system"))
+        assertEquals(Appearance.ThemeMode.LIGHT, Appearance.ThemeMode.fromPref("light"))
+        assertEquals(Appearance.ThemeMode.DARK, Appearance.ThemeMode.fromPref("dark"))
+        assertEquals(listOf("System", "Paper", "Carbon"), Appearance.ThemeMode.entries.map { it.label })
+    }
+
+    @Test
+    fun subtitlesCoverUnsupportedOffAndOn() {
+        val unsupported = Appearance.dynamicAccentSubtitle(supported = false, enabled = true)
         assertTrue(unsupported.contains("Android 12"))
         assertTrue(unsupported.contains("Not available"))
 
-        val off = Appearance.dynamicColorSubtitle(supported = true, enabled = false)
+        val off = Appearance.dynamicAccentSubtitle(supported = true, enabled = false)
         assertTrue(off.startsWith("Off"))
-        assertTrue(off.contains("AuthX teal"))
+        assertTrue(off.contains("Signal lime"))
 
-        val on = Appearance.dynamicColorSubtitle(supported = true, enabled = true)
+        val on = Appearance.dynamicAccentSubtitle(supported = true, enabled = true)
         assertTrue(on.startsWith("On"))
         assertTrue(on.contains("wallpaper"))
+        assertTrue(on.contains("Paper Signal"))
         assertFalse(on == off)
+
+        assertTrue(Appearance.THEME_SUBTITLE.contains("System"))
+        assertTrue(Appearance.THEME_SUBTITLE.contains("Paper"))
+        assertTrue(Appearance.THEME_SUBTITLE.contains("Carbon"))
     }
 
     @Test
-    fun preferenceKeyIsStable() {
-        assertEquals("dynamic_color", Appearance.KEY_DYNAMIC_COLOR)
+    fun preferenceKeysAreStable() {
+        assertEquals("theme", Appearance.KEY_THEME)
+        assertEquals("dynamic_accent", Appearance.KEY_DYNAMIC_ACCENT)
+        assertEquals("dynamic_color", Appearance.LEGACY_KEY_DYNAMIC_COLOR)
     }
 }

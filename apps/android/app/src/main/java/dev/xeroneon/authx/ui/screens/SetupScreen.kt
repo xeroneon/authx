@@ -1,41 +1,40 @@
 package dev.xeroneon.authx.ui.screens
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.xeroneon.authx.AuthXController
+import dev.xeroneon.authx.BuildConfig
+import dev.xeroneon.authx.ui.components.AxButton
+import dev.xeroneon.authx.ui.components.AxInkStrip
+import dev.xeroneon.authx.ui.components.AxMonoFooter
+import dev.xeroneon.authx.ui.components.AxProofCard
+import dev.xeroneon.authx.ui.components.PaperMasthead
+import dev.xeroneon.authx.ui.components.PaperTicket
 import dev.xeroneon.authx.ui.components.PasswordField
-import dev.xeroneon.authx.ui.components.VaultMark
-import dev.xeroneon.authx.ui.theme.vaultBackground
+import dev.xeroneon.authx.ui.theme.AxTypography
+import dev.xeroneon.authx.ui.theme.LocalAx
+import dev.xeroneon.authx.ui.theme.axField
 
 private const val MIN_PASSPHRASE_LENGTH = 8
 
@@ -44,6 +43,7 @@ fun SetupScreen(controller: AuthXController) {
     var passphrase by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var localError by remember { mutableStateOf<String?>(null) }
+    val colors = LocalAx.current
 
     fun submit() {
         if (controller.busy) return
@@ -55,58 +55,45 @@ fun SetupScreen(controller: AuthXController) {
         if (localError == null) controller.createVault(passphrase)
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .vaultBackground()
+            .axField(colors)
             .systemBarsPadding()
             .imePadding(),
     ) {
+        val minHeight = maxHeight
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(top = 40.dp, bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .heightIn(min = minHeight)
+                .padding(horizontal = 20.dp)
+                .padding(top = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(100.dp)
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
-                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(32.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                VaultMark(Modifier.size(62.dp))
-            }
-            Text(
-                text = "AuthX",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(top = 18.dp),
-            )
-            Text(
-                text = "Create your vault",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Text(
-                text = "Choose a passphrase that encrypts every code on this device. It never leaves the phone, and there is no recovery if you forget it.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 10.dp),
-            )
+            Column(Modifier.fillMaxWidth()) {
+                PaperMasthead(tileSize = 70.dp, wordSize = 52.sp, tagline = "LOCAL-ONLY / NEW VAULT")
 
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.32f)),
-                modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-            ) {
-                Column(Modifier.padding(18.dp)) {
+                Spacer(Modifier.height(14.dp))
+                AxInkStrip(text = "Create your vault / local only")
+
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    text = "CREATE VAULT",
+                    style = AxTypography.displayMedium,
+                    color = colors.text,
+                    lineHeight = 44.sp,
+                )
+                Text(
+                    text = "Choose a passphrase that encrypts every code on this device. It never leaves the phone, and there is no recovery if you forget it.",
+                    style = AxTypography.bodySmall,
+                    color = colors.textMuted,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+
+                Spacer(Modifier.height(20.dp))
+                PaperTicket(sticker = "LOCAL ONLY") {
                     PasswordField(
                         value = passphrase,
                         onValueChange = { passphrase = it; localError = null; controller.clearAuthError() },
@@ -127,29 +114,31 @@ fun SetupScreen(controller: AuthXController) {
                     if (error != null) {
                         Text(
                             text = error,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                            style = AxTypography.bodySmall,
+                            color = colors.danger,
+                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                         )
                     }
-                    Spacer(Modifier.height(18.dp))
-                    Button(
+                    AxButton(
+                        label = "Create vault",
                         onClick = { submit() },
                         enabled = !controller.busy,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) {
-                        if (controller.busy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                        } else {
-                            Text("Create vault")
-                        }
-                    }
+                        loading = controller.busy,
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
                 }
+            }
+
+            Column(Modifier.fillMaxWidth()) {
+                Spacer(Modifier.height(22.dp))
+                AxProofCard(
+                    text = "Codes are decrypted on this device only — no account, no server, no network permission.",
+                )
+                Spacer(Modifier.height(12.dp))
+                AxMonoFooter(
+                    left = "AuthX v${BuildConfig.VERSION_NAME} / Android Keystore",
+                    right = "No telemetry",
+                )
             }
         }
     }

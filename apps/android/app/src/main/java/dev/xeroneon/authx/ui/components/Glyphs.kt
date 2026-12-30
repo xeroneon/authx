@@ -2,12 +2,11 @@ package dev.xeroneon.authx.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,9 +23,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.xeroneon.authx.ui.theme.AxCutSmall
+import dev.xeroneon.authx.ui.theme.LocalAx
 
 /** Hand-drawn line glyphs on a 24-unit grid (material-icons-core has too few icons). */
-enum class GlyphKind { Plus, Lock, Back, Eye, EyeOff, Pencil, Trash, Check, More, Scan, Search, Fingerprint }
+enum class GlyphKind {
+    Plus, Lock, Back, Eye, EyeOff, Pencil, Trash, Check, More, Scan, Search, Fingerprint,
+    Settings, ArrowRight, ChevronRight,
+}
 
 @Composable
 fun Glyph(
@@ -133,6 +137,15 @@ fun Glyph(
                 drawCircle(tint, radius = w * 1.5f / 24f, center = p(12f, 19f))
             }
 
+            GlyphKind.Settings -> {
+                line(3f, 5.5f, 21f, 5.5f)
+                line(3f, 12f, 21f, 12f)
+                line(3f, 18.5f, 21f, 18.5f)
+                drawRect(tint, topLeft = p(6f, 3.7f), size = Size(w * 3.6f / 24f, w * 3.6f / 24f))
+                drawRect(tint, topLeft = p(12.6f, 10.2f), size = Size(w * 3.6f / 24f, w * 3.6f / 24f))
+                drawRect(tint, topLeft = p(8.6f, 16.7f), size = Size(w * 3.6f / 24f, w * 3.6f / 24f))
+            }
+
             GlyphKind.Scan -> {
                 line(4f, 9f, 4f, 4f)
                 line(4f, 4f, 9f, 4f)
@@ -181,11 +194,22 @@ fun Glyph(
                 )
                 line(12f, 14f, 12f, 20f)
             }
+
+            GlyphKind.ArrowRight -> {
+                line(4f, 12f, 19f, 12f)
+                line(14f, 7f, 19f, 12f)
+                line(14f, 17f, 19f, 12f)
+            }
+
+            GlyphKind.ChevronRight -> {
+                line(8.5f, 5f, 15.5f, 12f)
+                line(15.5f, 12f, 8.5f, 19f)
+            }
         }
     }
 }
 
-/** 48dp touch-target icon button wrapping a [Glyph], on a soft tonal disc by default. */
+/** 48dp touch-target icon button wrapping a [Glyph] on a die-cut Paper Signal plate. */
 @Composable
 fun GlyphButton(
     kind: GlyphKind,
@@ -196,20 +220,26 @@ fun GlyphButton(
     enabled: Boolean = true,
     tonal: Boolean = true,
 ) {
+    val colors = LocalAx.current
     IconButton(onClick = onClick, modifier = modifier, enabled = enabled) {
-        val disc = when {
+        val plate = when {
             !tonal -> Color.Transparent
-            enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
+            enabled -> colors.surface
+            else -> colors.surface.copy(alpha = 0.45f)
         }
+        val border = if (tonal) colors.borderStrong else Color.Transparent
         Box(
-            modifier = Modifier.size(36.dp).clip(CircleShape).background(disc),
+            modifier = Modifier
+                .size(36.dp)
+                .clip(AxCutSmall)
+                .background(plate)
+                .border(1.25.dp, border, AxCutSmall),
             contentAlignment = Alignment.Center,
         ) {
             Glyph(
                 kind = kind,
                 tint = if (enabled) tint else tint.copy(alpha = 0.4f),
-                size = 20.dp,
+                size = 18.dp,
                 modifier = Modifier.semantics { this.contentDescription = contentDescription },
             )
         }

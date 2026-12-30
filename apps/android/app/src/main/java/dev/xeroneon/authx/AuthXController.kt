@@ -125,9 +125,12 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
     /** Hide codes in the account list / tile until each account is tapped (off by default). */
     var privacyScreen by mutableStateOf(prefs.getBoolean(PrivacyMode.KEY_PRIVACY_SCREEN, false))
         private set
-    /** Appearance: follow Material You wallpaper colors (Android 12+; off by default). */
-    val dynamicColorSupported: Boolean get() = Appearance.dynamicColorSupported(Build.VERSION.SDK_INT)
-    var dynamicColor by mutableStateOf(ThemeStore.dynamicColorEnabled(appContext))
+    /** Appearance: System / Paper / Carbon (Paper Signal), followed across the app. */
+    var themeMode by mutableStateOf(ThemeStore.themeMode(appContext))
+        private set
+    /** Material You wallpaper accent (Android 12+; default on; recolors only the signal accent). */
+    val dynamicAccentSupported: Boolean get() = Appearance.dynamicAccentSupported(Build.VERSION.SDK_INT)
+    var dynamicAccent by mutableStateOf(ThemeStore.dynamicAccentEnabled(appContext))
         private set
     var autoTimeOff by mutableStateOf(isAutoTimeOff())
         private set
@@ -297,11 +300,17 @@ class AuthXController(context: Context, private val scope: CoroutineScope) {
         prefs.edit().putInt(KEY_LOCK_DELAY, clamped).apply()
     }
 
-    /** Toggle Material You colors. No-op on Android 11 and older. */
-    fun setDynamicColorEnabled(enabled: Boolean) {
-        if (!dynamicColorSupported) return
-        dynamicColor = enabled
-        ThemeStore.setDynamicColorEnabled(appContext, enabled)
+    /** Switch between System / Paper (light) / Carbon (dark). */
+    fun updateThemeMode(mode: Appearance.ThemeMode) {
+        themeMode = mode
+        ThemeStore.setThemeMode(appContext, mode)
+    }
+
+    /** Toggle the Material You wallpaper accent. No-op on Android 11 and older. */
+    fun setDynamicAccentEnabled(enabled: Boolean) {
+        if (!dynamicAccentSupported) return
+        dynamicAccent = enabled
+        ThemeStore.setDynamicAccentEnabled(appContext, enabled)
     }
 
     /** Toggle privacy screen (hide codes until tapped) in the vault list and tile. */

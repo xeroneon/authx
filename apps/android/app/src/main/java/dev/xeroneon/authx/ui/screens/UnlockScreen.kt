@@ -1,27 +1,21 @@
 package dev.xeroneon.authx.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,18 +25,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import dev.xeroneon.authx.AuthXController
-import dev.xeroneon.authx.ui.components.Glyph
+import dev.xeroneon.authx.BuildConfig
+import dev.xeroneon.authx.ui.components.AxButton
+import dev.xeroneon.authx.ui.components.AxInkStrip
+import dev.xeroneon.authx.ui.components.AxMonoFooter
+import dev.xeroneon.authx.ui.components.AxOutlineButton
+import dev.xeroneon.authx.ui.components.AxProofCard
 import dev.xeroneon.authx.ui.components.GlyphKind
+import dev.xeroneon.authx.ui.components.PaperMasthead
+import dev.xeroneon.authx.ui.components.PaperTicket
 import dev.xeroneon.authx.ui.components.PasswordField
-import dev.xeroneon.authx.ui.components.VaultMark
-import dev.xeroneon.authx.ui.theme.vaultBackground
+import dev.xeroneon.authx.ui.theme.AxDisplay
+import dev.xeroneon.authx.ui.theme.AxTypography
+import dev.xeroneon.authx.ui.theme.LocalAx
+import dev.xeroneon.authx.ui.theme.axField
 
 @Composable
 fun UnlockScreen(controller: AuthXController) {
@@ -50,6 +53,7 @@ fun UnlockScreen(controller: AuthXController) {
     val activity = LocalContext.current as? FragmentActivity
     val offerBiometric = controller.biometricOffer
     var autoPrompted by remember { mutableStateOf(false) }
+    val colors = LocalAx.current
 
     fun submit() {
         if (controller.busy || passphrase.isEmpty()) return
@@ -64,76 +68,52 @@ fun UnlockScreen(controller: AuthXController) {
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .vaultBackground()
+            .axField(colors)
             .systemBarsPadding()
             .imePadding(),
     ) {
+        val minHeight = maxHeight
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(top = 48.dp, bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .heightIn(min = minHeight)
+                .padding(horizontal = 20.dp)
+                .padding(top = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(104.dp)
-                    .clip(RoundedCornerShape(34.dp))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
-                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(34.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                VaultMark(Modifier.size(66.dp))
-            }
-            Text(
-                text = "AuthX",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(top = 20.dp),
-            )
-            Text(
-                text = if (offerBiometric) {
-                    "Vault locked · unlock with biometrics or your passphrase"
-                } else {
-                    "Vault locked · enter your passphrase"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            Column(Modifier.fillMaxWidth()) {
+                PaperMasthead(tileSize = 70.dp, wordSize = 52.sp)
 
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.32f)),
-                modifier = Modifier.fillMaxWidth().padding(top = 28.dp),
-            ) {
-                Column(Modifier.padding(18.dp)) {
-                    if (offerBiometric && activity != null) {
-                        OutlinedButton(
-                            onClick = { controller.unlockBiometric(activity) },
-                            enabled = !controller.busy,
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                        ) {
-                            Glyph(GlyphKind.Fingerprint, tint = MaterialTheme.colorScheme.primary, size = 22.dp)
-                            Spacer(Modifier.width(10.dp))
-                            Text("Unlock with biometrics")
-                        }
-                        Text(
-                            text = "or enter your passphrase",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 2.dp),
-                        )
-                    }
+                Spacer(Modifier.height(14.dp))
+                AxInkStrip(text = "Vault locked / passphrase required")
+
+                Spacer(Modifier.height(18.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = "UNLOCK",
+                        style = AxTypography.displayMedium,
+                        color = colors.text,
+                        fontFamily = AxDisplay,
+                        lineHeight = 44.sp,
+                    )
+                    Text(
+                        text = if (offerBiometric) {
+                            "Vault locked — unlock with biometrics or your passphrase."
+                        } else {
+                            "Vault locked — enter your passphrase."
+                        },
+                        style = AxTypography.bodySmall,
+                        color = colors.textMuted,
+                        modifier = Modifier.padding(start = 14.dp, bottom = 4.dp).weight(1f),
+                    )
+                }
+
+                Spacer(Modifier.height(20.dp))
+                PaperTicket(sticker = "LOCAL ONLY") {
                     PasswordField(
                         value = passphrase,
                         onValueChange = { passphrase = it; controller.clearAuthError() },
@@ -141,43 +121,59 @@ fun UnlockScreen(controller: AuthXController) {
                         enabled = !controller.busy,
                         imeAction = ImeAction.Done,
                         onDone = { submit() },
-                        modifier = Modifier.fillMaxWidth().padding(top = if (offerBiometric) 8.dp else 4.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     val error = controller.authError
                     if (error != null) {
                         Text(
                             text = error,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                            style = AxTypography.bodySmall,
+                            color = colors.danger,
+                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                         )
                     }
-                    Button(
+                    AxButton(
+                        label = "Unlock",
                         onClick = { submit() },
                         enabled = !controller.busy && passphrase.isNotEmpty(),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(52.dp),
-                    ) {
-                        if (controller.busy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
+                        loading = controller.busy,
+                        modifier = Modifier.padding(top = 14.dp),
+                    )
+                    if (offerBiometric && activity != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.weight(1f).height(1.dp).background(colors.borderStrong))
+                            Text(
+                                text = "OR",
+                                style = AxTypography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.textMuted,
+                                modifier = Modifier.padding(horizontal = 10.dp),
                             )
-                        } else {
-                            Text("Unlock")
+                            Box(Modifier.weight(1f).height(1.dp).background(colors.borderStrong))
                         }
+                        AxOutlineButton(
+                            label = "Unlock with biometrics",
+                            icon = GlyphKind.Fingerprint,
+                            enabled = !controller.busy,
+                            onClick = { controller.unlockBiometric(activity) },
+                        )
                     }
                 }
             }
 
-            Text(
-                text = "Codes are decrypted on this device only — no account, no server, no network permission.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 22.dp),
-            )
+            Column(Modifier.fillMaxWidth()) {
+                Spacer(Modifier.height(22.dp))
+                AxProofCard(
+                    text = "Codes are decrypted on this device only — no account, no server, no network permission.",
+                )
+                Spacer(Modifier.height(12.dp))
+                AxMonoFooter(
+                    left = "AuthX v${BuildConfig.VERSION_NAME} / Android Keystore",
+                    right = "No telemetry",
+                )
+            }
         }
     }
 }

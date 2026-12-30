@@ -8,6 +8,7 @@ import android.view.autofill.AutofillManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,15 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,17 +33,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import dev.xeroneon.authx.BuildConfig
 import dev.xeroneon.authx.core.UnlockedVault
 import dev.xeroneon.authx.core.VaultManager
 import dev.xeroneon.authx.platform.BiometricVault
-import dev.xeroneon.authx.ui.components.Glyph
+import dev.xeroneon.authx.ui.components.AxButton
+import dev.xeroneon.authx.ui.components.AxInkStrip
+import dev.xeroneon.authx.ui.components.AxMonoFooter
+import dev.xeroneon.authx.ui.components.AxOutlineButton
 import dev.xeroneon.authx.ui.components.GlyphKind
+import dev.xeroneon.authx.ui.components.PaperMasthead
+import dev.xeroneon.authx.ui.components.PaperTicket
 import dev.xeroneon.authx.ui.components.PasswordField
-import dev.xeroneon.authx.ui.components.VaultMark
+import dev.xeroneon.authx.ui.theme.ApplySystemBars
 import dev.xeroneon.authx.ui.theme.AuthXTheme
+import dev.xeroneon.authx.ui.theme.AxTypography
+import dev.xeroneon.authx.ui.theme.LocalAx
 import dev.xeroneon.authx.ui.theme.ThemeStore
+import dev.xeroneon.authx.ui.theme.axField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -83,7 +88,12 @@ class AutofillAuthActivity : FragmentActivity() {
             return
         }
         setContent {
-            AuthXTheme(dynamicColor = ThemeStore.dynamicColorEnabled(this)) {
+            AuthXTheme(
+                mode = ThemeStore.themeMode(this),
+                dynamicAccent = ThemeStore.dynamicAccentEnabled(this),
+            ) {
+                val colors = LocalAx.current
+                ApplySystemBars(colors.dark)
                 AutofillUnlockScreen()
             }
         }
@@ -94,6 +104,7 @@ class AutofillAuthActivity : FragmentActivity() {
         var passphrase by remember { mutableStateOf("") }
         val biometricOffer = remember { biometric.isEnrolled() && biometric.supported() }
         var autoPrompted by remember { mutableStateOf(false) }
+        val colors = LocalAx.current
         BackHandler { if (!busy) cancel() }
         LaunchedEffect(biometricOffer) {
             if (biometricOffer && !autoPrompted && !busy) {
@@ -104,83 +115,96 @@ class AutofillAuthActivity : FragmentActivity() {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .axField(colors)
                 .systemBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp)
-                .padding(top = 56.dp, bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(horizontal = 20.dp)
+                .padding(top = 16.dp, bottom = 24.dp),
         ) {
-            VaultMark(Modifier.size(72.dp))
+            PaperMasthead(
+                tileSize = 62.dp,
+                wordSize = 46.sp,
+                tagline = "AUTOFILL / LOCAL ONLY",
+            )
+            Spacer(Modifier.height(12.dp))
+            AxInkStrip(text = "Unlock AuthX / autofill request")
+
             Text(
-                text = "Unlock AuthX to autofill",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
+                text = "UNLOCK AUTHX TO AUTOFILL",
+                style = AxTypography.headlineMedium,
+                color = colors.text,
                 modifier = Modifier.padding(top = 16.dp),
             )
             Text(
                 text = appLabel?.let { "Verify it's you to fill a one-time code in $it." }
                     ?: "Verify it's you to fill a one-time code.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+                style = AxTypography.bodySmall,
+                color = colors.textMuted,
                 modifier = Modifier.padding(top = 6.dp),
             )
-            if (biometricOffer) {
-                OutlinedButton(
-                    onClick = { unlockWithBiometric() },
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(52.dp),
-                ) {
-                    Glyph(GlyphKind.Fingerprint, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(10.dp))
-                    Text("Unlock with biometrics")
-                }
-                Text(
-                    text = "or enter your passphrase",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 16.dp),
-                )
-            }
-            PasswordField(
-                value = passphrase,
-                onValueChange = { passphrase = it; error = null },
-                label = "Passphrase",
-                enabled = !busy,
-                imeAction = ImeAction.Done,
-                onDone = { if (passphrase.isNotEmpty() && !busy) unlockWithPassphrase(passphrase) },
-                modifier = Modifier.fillMaxWidth().padding(top = if (biometricOffer) 10.dp else 28.dp),
-            )
-            error?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-                )
-            }
-            Button(
-                onClick = { unlockWithPassphrase(passphrase) },
-                enabled = !busy && passphrase.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().padding(top = 20.dp).height(52.dp),
-            ) {
-                if (busy) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary,
+
+            Spacer(Modifier.height(16.dp))
+            PaperTicket(sticker = "AUTOFILL") {
+                if (biometricOffer) {
+                    AxOutlineButton(
+                        label = "Unlock with biometrics",
+                        icon = GlyphKind.Fingerprint,
+                        enabled = !busy,
+                        onClick = { unlockWithBiometric() },
                     )
-                } else {
-                    Text("Unlock")
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.weight(1f).height(1.dp).background(colors.borderStrong))
+                        Text(
+                            text = "OR",
+                            style = AxTypography.labelSmall,
+                            color = colors.textMuted,
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                        )
+                        Box(Modifier.weight(1f).height(1.dp).background(colors.borderStrong))
+                    }
                 }
-            }
-            Row(modifier = Modifier.padding(top = 8.dp)) {
-                TextButton(onClick = { if (!busy) cancel() }, enabled = !busy) {
-                    Text("Cancel")
+                PasswordField(
+                    value = passphrase,
+                    onValueChange = { passphrase = it; error = null },
+                    label = "Passphrase",
+                    enabled = !busy,
+                    imeAction = ImeAction.Done,
+                    onDone = { if (passphrase.isNotEmpty() && !busy) unlockWithPassphrase(passphrase) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let {
+                    Text(
+                        text = it,
+                        style = AxTypography.bodySmall,
+                        color = colors.danger,
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    )
                 }
+                AxButton(
+                    label = "Unlock",
+                    onClick = { unlockWithPassphrase(passphrase) },
+                    enabled = !busy && passphrase.isNotEmpty(),
+                    loading = busy,
+                    modifier = Modifier.padding(top = 14.dp),
+                )
             }
+
+            TextButton(
+                onClick = { if (!busy) cancel() },
+                enabled = !busy,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
+            ) {
+                Text("Cancel", style = AxTypography.labelLarge, color = colors.textMuted)
+            }
+            Spacer(Modifier.height(12.dp))
+            AxMonoFooter(
+                left = "AuthX v${BuildConfig.VERSION_NAME} / Android Keystore",
+                right = "No telemetry",
+            )
         }
     }
 

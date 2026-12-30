@@ -21,7 +21,10 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         controller = AuthXController(this, lifecycleScope)
         setContent {
-            AuthXTheme(dynamicColor = controller.dynamicColor) {
+            AuthXTheme(
+                mode = controller.themeMode,
+                dynamicAccent = controller.dynamicAccent,
+            ) {
                 AuthXApp(controller)
             }
         }

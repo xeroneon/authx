@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuthX — Paper Signal</title>
+<style>
+@font-face{font-family:'Archivo';src:url('fonts/archivo-var.woff2') format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:block}
+@font-face{font-family:'Anton';src:url('fonts/anton.woff2') format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:'PlexMono';src:url('fonts/plex-mono-400.woff2') format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:'PlexMono';src:url('fonts/plex-mono-500.woff2') format('woff2');font-weight:500;font-display:block}
+@font-face{font-family:'PlexMono';src:url('fonts/plex-mono-600.woff2') format('woff2');font-weight:600;font-display:block}
+
+:root{
+  --paper:#f0efe8; --paper-hi:#fbfaf4; --paper-dim:#e6e3d7;
+  --ink:#0a0b09; --ink-soft:#24241f; --ink-muted:#43463e; --ink-subtle:#6e7168;
+  --lime:#c8ff14; --lime-deep:#b4ec00; --alert:#ff5a1f;
+  --rule:rgba(10,11,9,.22); --rule-strong:rgba(10,11,9,.48);
+  --mono:'PlexMono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:'Archivo','Helvetica Neue',Arial,sans-serif;color:var(--ink);background:#d8d4c7;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.mono{font-family:var(--mono)}
+.display{font-family:'Anton',Impact,sans-serif}
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+
+/* ── Standalone presentation board ─────────────────────────────── */
+.board-top{max-width:1400px;margin:0 auto;padding:30px 44px 0;display:flex;align-items:flex-end;justify-content:space-between;gap:32px}
+.board-kicker{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.14em;color:#33352d}
+.sq-lime{display:inline-block;width:7px;height:7px;background:var(--lime);border:1px solid var(--ink);flex:none}
+.board-title{font-family:'Anton',Impact,sans-serif;font-size:58px;line-height:.9;letter-spacing:.005em;margin:11px 0 0;text-transform:uppercase}
+.board-desc{max-width:520px;font-size:12.5px;line-height:18px;color:#33352d;margin:9px 0 0}
+.board-meta{font-family:var(--mono);font-size:8.5px;font-weight:600;letter-spacing:.11em;color:#4b4d43;text-align:right;line-height:1.7;white-space:nowrap}
+.board{display:flex;align-items:flex-start;justify-content:center;gap:42px;padding:28px 42px 26px;max-width:1500px;margin:0 auto}
+.device-fig{margin:0;display:flex;flex-direction:column;align-items:center;gap:12px}
+.device{padding:10px;border-radius:46px;background:#151610;box-shadow:0 28px 58px rgba(10,11,9,.28),inset 0 0 0 1px rgba(255,255,255,.07)}
+.figcaption{font-family:var(--mono);font-size:8.5px;font-weight:600;letter-spacing:.11em;color:#36382f;text-transform:uppercase;display:flex;align-items:center;gap:7px}
+.figcaption b{color:var(--ink);font-weight:600}
+.board-spec{max-width:1400px;margin:0 auto;padding:0 44px 34px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:18px 34px;font-family:var(--mono);font-size:8.5px;font-weight:600;letter-spacing:.09em;color:#36382f;text-transform:uppercase}
+.swatches{display:flex;align-items:center;gap:7px}
+.swatch{width:19px;height:19px;border:1.2px solid var(--ink);display:inline-block}
+.spec-item{display:flex;align-items:center;gap:8px}
+.board-foot{max-width:1400px;margin:0 auto;padding:0 44px 22px;font-family:var(--mono);font-size:7.5px;letter-spacing:.09em;color:#54564b;text-align:center;text-transform:uppercase}
+
+/* ── Phone screen shell ────────────────────────────────────────── */
+.screen{position:relative;width:390px;height:844px;background:var(--paper);overflow:hidden;isolation:isolate;border-radius:36px;color:var(--ink)}
+.wedge-wrap{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;filter:drop-shadow(5px 5px 0 rgba(10,11,9,.13))}
+.screen .wedge{position:absolute;top:-30px;right:-52px;width:238px;height:304px;background:var(--lime);clip-path:polygon(46% 0,100% 0,100% 100%,16% 100%,32% 74%,10% 52%,44% 34%);pointer-events:none}
+.screen-unlock .wedge{top:-48px;right:-94px;width:322px;height:382px}
+.grain{position:absolute;inset:0;z-index:30;pointer-events:none;opacity:.19;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.84' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.46'/%3E%3C/svg%3E");background-size:180px 180px}
+.home-ind{position:absolute;left:50%;bottom:7px;width:104px;height:4px;margin-left:-52px;border-radius:2px;background:var(--ink);z-index:35;opacity:.9;pointer-events:none}
+.statusbar{position:relative;z-index:5;flex:none;height:30px;padding:10px 20px 0;display:flex;align-items:center;justify-content:space-between;color:var(--ink)}
+.clock{font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.01em}
+.status-icons{display:flex;align-items:center;gap:5px}
+.status-icons svg{display:block}
+.content{position:relative;z-index:2;height:100%;display:flex;flex-direction:column}
+
+/* ── Logo + icons ──────────────────────────────────────────────── */
+.logo-frame{flex:none;filter:drop-shadow(2px 2px 0 rgba(10,11,9,.2))}
+.logo{display:block;width:100%;height:100%;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
+.logo svg{display:block;width:100%;height:100%}
+.icon-wrap{display:inline-flex;flex:none;filter:drop-shadow(2px 2px 0 rgba(10,11,9,.14))}
+.icon-btn{position:relative;flex:none;width:36px;height:36px;border:1.25px solid var(--ink);background:var(--paper-hi);display:grid;place-items:center;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
+.icon-btn svg{width:17px;height:17px;display:block}
+.icon-btn.sm{width:34px;height:34px}
+.icon-btn.sm svg{width:16px;height:16px}
+
+/* ── Vault screen ──────────────────────────────────────────────── */
+.vault-header{flex:none;display:flex;align-items:center;gap:9px;padding:7px 14px 6px 16px;height:58px}
+.brand{display:flex;align-items:center;gap:9px;flex:1;min-width:0}
+.brand .logo-frame{width:43px;height:43px}
+.wordmark{font-weight:900;font-stretch:108%;font-size:25px;letter-spacing:-.045em;line-height:.86;text-transform:uppercase}
+.brand-sub{font-family:var(--mono);font-size:8px;font-weight:600;letter-spacing:.075em;color:var(--ink-muted);margin-top:3px;white-space:nowrap}
+.header-actions{display:flex;align-items:center;gap:6px;flex:none}
+.add-wrap{filter:drop-shadow(2px 2px 0 rgba(10,11,9,.18));flex:none}
+.add-btn{width:40px;height:36px;background:var(--ink);display:grid;place-items:center;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);transition:background .15s}
+.add-btn:hover{background:var(--ink-soft)}
+.add-btn .plus-square{width:22px;height:22px;background:var(--lime);display:grid;place-items:center}
+.add-btn svg{width:13px;height:13px;display:block}
+.search{flex:none;position:relative;margin:5px 16px 0;height:40px;background:var(--paper-hi);border:1.35px solid var(--ink);display:flex;align-items:center;gap:8px;padding:0 11px;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}
+.search svg{width:16px;height:16px;flex:none;color:var(--ink)}
+.search span{font-family:var(--mono);font-size:8.8px;font-weight:600;letter-spacing:.11em;color:var(--ink-subtle)}
+.chips{flex:none;display:flex;align-items:center;gap:6px;padding:8px 16px 0;height:36px}
+.chip{height:28px;padding:0 10px;border:1.25px solid var(--ink);background:var(--paper-hi);font-family:var(--mono);font-size:8.2px;font-weight:600;letter-spacing:.075em;display:inline-flex;align-items:center;gap:5px;clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%);color:var(--ink);white-space:nowrap;transition:background .15s,color .15s}
+.chip b{font-weight:600;opacity:.55}
+.chip:hover{background:var(--paper-dim)}
+.chip.active{background:var(--ink);color:var(--lime)}
+.chip.active b{opacity:.78}
+.vault-slab{position:relative;flex:none;margin:10px 12px 0;background:var(--ink);color:var(--paper);clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%);overflow:hidden}
+.vault-slab::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--lime);z-index:3}
+.vault-slab::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;box-shadow:inset 1px 1px 0 rgba(240,239,232,.10),inset 0 0 0 1px rgba(240,239,232,.05)}
+.slab-head{height:26px;padding:7px 12px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:7.8px;font-weight:600;letter-spacing:.115em;color:var(--lime)}
+.slab-head-left{display:flex;align-items:center;gap:6px}
+.slab-head .pip{width:5px;height:5px;background:var(--lime);display:inline-block}
+.slab-head-right{color:rgba(240,239,232,.55);white-space:nowrap}
+.acct{position:relative;display:flex;align-items:center;gap:9px;width:100%;height:70px;cursor:pointer;padding:8px 12px 9px;border-top:1px solid rgba(240,239,232,.14);text-align:left;color:var(--paper);transition:background .12s,color .12s}
+.acct.hotp{height:84px}
+.acct:hover:not(.copied){background:rgba(240,239,232,.055)}
+.acct-left{display:flex;align-items:center;gap:9px;flex:1;min-width:0}
+.tile{width:31px;height:33px;flex:none;display:grid;place-items:center;background:var(--paper-hi);color:var(--ink);font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.02em;clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%)}
+.acct-text{min-width:0;display:flex;flex-direction:column;gap:2px}
+.issuer{font-family:var(--mono);font-size:7.8px;font-weight:600;letter-spacing:.09em;line-height:1.15;color:var(--lime);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.issuer .slash{color:rgba(240,239,232,.45);margin:0 3px}
+.issuer .folder-name{color:rgba(240,239,232,.76)}
+.acct-label{font-size:11.9px;font-weight:600;letter-spacing:-.01em;line-height:1.22;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
+.acct-right{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:95px}
+.code{font-family:var(--mono);font-size:21px;font-weight:600;letter-spacing:.015em;line-height:1;white-space:nowrap}
+.acct-state{display:flex;align-items:center;gap:5px;height:13px}
+.pill{font-family:var(--mono);font-size:7.4px;font-weight:600;letter-spacing:.075em;line-height:1;padding:3px 5px;background:rgba(200,255,20,.16);color:var(--lime);white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 4px),calc(100% - 4px) 100%,0 100%)}
+.pill.quiet{padding:0;background:transparent;color:rgba(240,239,232,.76)}
+.pill.active-pill{background:var(--ink);color:var(--lime)}
+.next-code{font-family:var(--mono);font-size:7.2px;font-weight:600;letter-spacing:.07em;color:var(--lime);border-bottom:1px solid rgba(200,255,20,.55);padding:1px 0;white-space:nowrap;line-height:1.1}
+.next-code:hover{color:var(--paper);border-bottom-color:var(--paper)}
+.rail{position:absolute;left:12px;right:12px;bottom:4px;height:2px;background:rgba(240,239,232,.18);pointer-events:none}
+.rail span{display:block;height:100%;background:var(--lime)}
+.acct.copied{background:var(--lime);color:var(--ink);border-top-color:transparent}
+.acct.copied .tile{background:var(--ink);color:var(--lime)}
+.acct.copied .issuer{color:var(--ink)}
+.acct.copied .issuer .slash,.acct.copied .issuer .folder-name{color:rgba(10,11,9,.6)}
+.acct.copied .acct-label{color:var(--ink)}
+.acct.copied .pill{background:var(--ink);color:var(--lime);padding:3px 5px}
+.acct.copied .next-code{color:var(--ink);border-bottom-color:rgba(10,11,9,.5)}
+.acct.copied .rail{background:rgba(10,11,9,.2)}
+.acct.copied .rail span{background:var(--ink)}
+.vault-foot{flex:none;margin-top:auto;height:64px;padding:10px 18px 24px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:6.7px;font-weight:600;letter-spacing:.075em;color:var(--ink-muted)}
+.foot-left{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.barcode-mini{width:72px;height:17px;background:repeating-linear-gradient(90deg,var(--ink) 0 1.5px,transparent 1.5px 3.1px,var(--ink) 3.1px 4px,transparent 4px 7px,var(--ink) 7px 8.8px,transparent 8.8px 10px)}
+
+/* ── Unlock screen ─────────────────────────────────────────────── */
+.unlock-content{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;padding:0 20px 26px}
+.unlock-mast{flex:none;display:flex;align-items:center;gap:13px;margin-top:20px;min-height:76px}
+.unlock-mast .logo-frame{width:76px;height:76px;filter:drop-shadow(3px 3px 0 rgba(10,11,9,.2))}
+.unlock-mast .logo{clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
+.unlock-wordmark{font-family:'Anton',Impact,sans-serif;font-size:59px;line-height:.84;letter-spacing:.008em;text-transform:uppercase}
+.unlock-tag{font-family:var(--mono);font-size:7.9px;font-weight:600;letter-spacing:.085em;color:var(--ink-muted);margin-top:7px;white-space:nowrap}
+.ink-strip{flex:none;margin-top:15px;height:34px;background:var(--ink);color:var(--lime);display:flex;align-items:center;gap:8px;padding:0 11px;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
+.ink-strip .strip-sq{width:7px;height:7px;background:var(--lime);flex:none}
+.ink-strip .strip-text{font-family:var(--mono);font-size:8px;font-weight:600;letter-spacing:.09em;flex:1;white-space:nowrap}
+.ink-strip .strip-no{font-family:var(--mono);font-size:7.8px;font-weight:500;letter-spacing:.07em;color:rgba(251,250,244,.58);white-space:nowrap}
+.unlock-title-row{flex:none;display:flex;align-items:flex-end;gap:14px;margin-top:18px}
+.unlock-title{font-family:'Anton',Impact,sans-serif;font-size:52px;line-height:.86;letter-spacing:.008em;text-transform:uppercase;flex:none}
+.unlock-lede{font-size:11.4px;line-height:15.5px;color:var(--ink-muted);padding-bottom:4px;max-width:166px}
+.ticket-wrap{position:relative;flex:none;margin-top:19px;filter:drop-shadow(5px 5px 0 rgba(10,11,9,.16))}
+.sticker{position:absolute;top:-12px;left:16px;right:auto;z-index:5;background:var(--lime);border:1.35px solid var(--ink);color:var(--ink);font-family:var(--mono);font-size:7.6px;font-weight:600;letter-spacing:.1em;line-height:1;padding:6px 8px;transform:rotate(-2.4deg);box-shadow:3px 3px 0 var(--ink);text-transform:uppercase}
+.ticket-outer{background:var(--ink);padding:1.5px;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
+.ticket-inner{position:relative;background:var(--paper-hi);padding:27px 17px 18px;display:flex;flex-direction:column;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
+.field-wrap{position:relative}
+.field-label{position:absolute;top:-8px;left:12px;z-index:2;background:var(--paper-hi);padding:0 5px;font-family:var(--mono);font-size:8px;font-weight:600;letter-spacing:.12em;color:var(--ink-muted)}
+.pass-field{height:54px;border:1.4px solid var(--ink);background:var(--paper);display:flex;align-items:center;gap:8px;padding:0 8px 0 14px;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.dots{flex:1;font-family:var(--mono);font-size:12.5px;font-weight:600;letter-spacing:1.8px;color:var(--ink);line-height:1;transform:translateY(-1px)}
+.eye-btn{width:33px;height:33px;flex:none;border:1.2px solid var(--ink);background:var(--paper-hi);display:grid;place-items:center;clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%)}
+.eye-btn svg{width:17px;height:17px}
+.btn-unlock{margin-top:15px;position:relative;width:100%;height:54px;background:var(--ink);display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 16px;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);transition:background .15s}
+.btn-unlock:hover{background:var(--ink-soft)}
+.btn-label{font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.12em;color:var(--lime)}
+.btn-arrow{width:36px;height:36px;flex:none;background:var(--lime);color:var(--ink);display:grid;place-items:center;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%)}
+.btn-arrow svg{width:17px;height:17px}
+.or-row{display:flex;align-items:center;gap:10px;margin:14px 0 12px}
+.or-row span:first-child,.or-row span:last-child{height:1px;background:rgba(10,11,9,.24);flex:1}
+.or-row .or-text{font-family:var(--mono);font-size:8px;font-weight:600;letter-spacing:.12em;color:var(--ink-muted)}
+.btn-bio{width:100%;height:50px;border:1.4px solid var(--ink);background:var(--paper);display:flex;align-items:center;justify-content:center;gap:9px;font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.075em;color:var(--ink);clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);transition:background .15s}
+.btn-bio:hover{background:var(--lime)}
+.btn-bio svg{width:19px;height:19px;flex:none}
+.unlock-proof-wrap{position:relative;margin-top:auto;filter:drop-shadow(3px 3px 0 rgba(10,11,9,.14))}
+.unlock-proof{background:var(--paper-hi);border:1.3px solid var(--ink);padding:12px 13px 11px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%,0 12px)}
+.proof-top{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:7.8px;font-weight:600;letter-spacing:.1em}
+.proof-top .serial{margin-left:auto;color:var(--ink-subtle)}
+.proof-text{font-size:10.5px;line-height:14.5px;color:var(--ink-muted);margin-top:7px}
+.proof-bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-top:10px;padding-top:8px;border-top:1px dashed rgba(10,11,9,.36)}
+.barcode{height:22px;width:144px;background:repeating-linear-gradient(90deg,var(--ink) 0 1.6px,transparent 1.6px 3px,var(--ink) 3px 4px,transparent 4px 7px,var(--ink) 7px 9px,transparent 9px 10.5px)}
+.proof-meta{font-family:var(--mono);font-size:7.2px;font-weight:600;letter-spacing:.075em;text-align:right;line-height:1.45;color:var(--ink-muted)}
+.unlock-foot{flex:none;margin-top:13px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:6.9px;font-weight:600;letter-spacing:.08em;color:var(--ink-muted);white-space:nowrap}
+
+/* ── Settings screen ───────────────────────────────────────────── */
+.settings-head{flex:none;height:62px;padding:6px 14px 6px 16px;display:flex;align-items:center;gap:10px}
+.settings-heading{min-width:0;flex:1}
+.settings-title{font-family:'Anton',Impact,sans-serif;font-size:38px;line-height:.9;letter-spacing:.008em;text-transform:uppercase}
+.settings-sub{font-family:var(--mono);font-size:7.8px;font-weight:600;letter-spacing:.1em;color:var(--ink-muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.settings-rule{flex:none;height:2px;background:var(--ink);margin:0 14px}
+.settings-scroll{flex:1;min-height:0;overflow:hidden;padding:9px 13px 0;display:flex;flex-direction:column;gap:7px}
+.card-wrap{flex:none;filter:drop-shadow(3px 3px 0 rgba(10,11,9,.14))}
+.card{background:var(--ink);padding:1.4px;clip-path:polygon(0 0,calc(100% - 13px) 0,100% 13px,100% 100%,13px 100%,0 calc(100% - 13px))}
+.card-inner{background:var(--paper-hi);display:flex;flex-direction:column;overflow:hidden;clip-path:polygon(0 0,calc(100% - 13px) 0,100% 13px,100% 100%,13px 100%,0 calc(100% - 13px))}
+.card-head{flex:none;height:26px;background:var(--ink);color:var(--lime);display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-family:var(--mono);font-size:8.4px;font-weight:600;letter-spacing:.125em}
+.card-head .head-sq{width:6px;height:6px;background:var(--lime)}
+.srow{display:flex;align-items:center;gap:10px;padding:8px 11px;min-height:46px;border-top:1px solid rgba(10,11,9,.14)}
+.srow:first-child{border-top:0}
+.srow-main{flex:1;min-width:0}
+.srow-title{font-size:12.4px;font-weight:700;letter-spacing:-.01em;line-height:1.2}
+.srow-sub{font-size:9.8px;line-height:13px;color:var(--ink-muted);margin-top:2px}
+.arrow-sq{width:24px;height:24px;flex:none;background:var(--ink);color:var(--lime);display:grid;place-items:center;clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%)}
+.arrow-sq svg{width:12px;height:12px}
+.tag{flex:none;font-family:var(--mono);font-size:7.2px;font-weight:600;letter-spacing:.08em;color:var(--ink);border:1.2px solid var(--ink);background:var(--paper);padding:4px 6px;line-height:1;clip-path:polygon(0 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%)}
+.switch{position:relative;flex:none;width:39px;height:21px;border:1.4px solid var(--ink);background:var(--paper);clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%);transition:background .15s}
+.switch::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;background:var(--ink);transition:left .15s,background .15s}
+.switch.on{background:var(--lime)}
+.switch.on::after{left:auto;right:2px;background:var(--ink)}
+.sblock{padding:9px 11px 10px;border-top:1px solid rgba(10,11,9,.14)}
+.sblock-title{font-size:12.4px;font-weight:700;letter-spacing:-.01em;line-height:1.2}
+.pilltoggle{display:flex;height:29px;margin-top:6px;border:1.3px solid var(--ink);background:var(--paper);clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%)}
+.pilltoggle span{flex:1;display:grid;place-items:center;font-family:var(--mono);font-size:7.4px;font-weight:600;letter-spacing:.045em;color:var(--ink-muted);border-left:1px solid rgba(10,11,9,.25);cursor:pointer;user-select:none;padding:0 4px;transition:background .15s,color .15s}
+.pilltoggle span:first-child{border-left:0}
+.pilltoggle span.active{background:var(--lime);color:var(--ink)}
+.sblock-note{font-size:9.2px;line-height:12px;color:var(--ink-subtle);margin-top:5px}
+.settings-foot{flex:none;height:44px;padding:0 17px 24px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:7px;font-weight:600;letter-spacing:.065em;color:var(--ink-muted);white-space:nowrap}
+
+/* ── Single-screen / raw capture mode ─────────────────────────── */
+body.single{background:var(--paper)}
+body.single .board-top,body.single .board-spec,body.single .board-foot,body.single .figcaption{display:none}
+body.single .board{padding:0;margin:0;display:block;max-width:none}
+body.single .device-fig{gap:0}
+body.single .device{padding:0;border-radius:0;background:transparent;box-shadow:none;width:390px;height:844px}
+body.single .screen{border-radius:0}
+body.raw,body.raw html{background:var(--paper)}
+body.raw .screen{border-radius:0}
+</style>
+</head>
+<body>
+
+<svg class="defs" aria-hidden="true">
+  <defs>
+    <symbol id="ring" viewBox="0 0 108 108">
+      <rect width="108" height="108" fill="#f0efe8"/>
+      <path d="M108 0V108H0Z" fill="#c8ff14"/>
+      <path d="M40 26H68L82 40V68L68 82H40L26 68V40Z" fill="#0a0b09"/>
+      <path d="M75.291 56.992A21.5 21.5 0 1 1 67.237 37.058" fill="none" stroke="#c8ff14" stroke-width="8.5" stroke-linecap="round"/>
+      <circle cx="67.237" cy="37.058" r="5.8" fill="#fbfaf4"/>
+      <circle cx="54" cy="54" r="6.2" fill="#f0efe8"/>
+      <rect x="51.2" y="55.2" width="5.6" height="12.2" rx="2.8" fill="#f0efe8"/>
+    </symbol>
+    <symbol id="ic-settings" viewBox="0 0 20 20">
+      <path d="M3 5h14M3 10h14M3 15h14" fill="none" stroke="currentColor" stroke-width="1.55"/>
+      <rect x="5.8" y="3.2" width="3.4" height="3.6" fill="currentColor"/>
+      <rect x="10.8" y="8.2" width="3.4" height="3.6" fill="currentColor"/>
+      <rect x="4.8" y="13.2" width="3.4" height="3.6" fill="currentColor"/>
+    </symbol>
+    <symbol id="ic-lock" viewBox="0 0 20 20">
+      <path d="M5.2 8.8V6.6a4.8 4.8 0 0 1 9.6 0v2.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <rect x="3.4" y="8.4" width="13.2" height="9.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <circle cx="10" cy="12.4" r="1.35" fill="currentColor"/>
+      <rect x="9.25" y="13" width="1.5" height="2.6" fill="currentColor"/>
+    </symbol>
+    <symbol id="ic-plus" viewBox="0 0 20 20">
+      <path d="M10 3.5v13M3.5 10h13" fill="none" stroke="currentColor" stroke-width="2.1"/>
+    </symbol>
+    <symbol id="ic-search" viewBox="0 0 20 20">
+      <circle cx="8.6" cy="8.6" r="4.9" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M12.4 12.4L16.6 16.6" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    </symbol>
+    <symbol id="ic-eye" viewBox="0 0 20 20">
+      <path d="M1.8 10s2.9-4.5 8.2-4.5 8.2 4.5 8.2 4.5-2.9 4.5-8.2 4.5S1.8 10 1.8 10Z" fill="none" stroke="currentColor" stroke-width="1.75"/>
+      <circle cx="10" cy="10" r="2.2" fill="none" stroke="currentColor" stroke-width="1.75"/>
+      <circle cx="10" cy="10" r=".9" fill="currentColor"/>
+    </symbol>
+    <symbol id="ic-fingerprint" viewBox="0 0 20 20">
+      <path d="M10 3.4c-3 0-5.4 1.9-6.1 4.6M5.7 15.7c.2-2.1.6-3.5 1.1-4.6M10.2 6.2c2 .2 3.4 1.6 3.8 3.7.4 2 .3 3.6-.2 5.2M7.5 15.1c.1-1.6.4-2.9.9-4.2M10 9.7c.8.1 1.3.8 1.4 1.8.1 1.2 0 2.3-.4 3.4M12.4 4.1c2.2.9 3.8 2.8 4.3 5.5M4.3 12.2c.3-1.2.5-2.1.8-3.1" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ic-arrow" viewBox="0 0 20 20">
+      <path d="M4 10h11M11 6l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    </symbol>
+    <symbol id="ic-back" viewBox="0 0 20 20">
+      <path d="M16 10H5M9 6l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    </symbol>
+    <symbol id="ic-chev" viewBox="0 0 20 20">
+      <path d="M7.5 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="board-top">
+  <div>
+    <div class="board-kicker"><span class="sq-lime"></span>AUTHX / DESIGN STUDY 01 <span style="opacity:.45">/</span> GRAPHIC REALISM</div>
+    <h1 class="board-title">Paper Signal</h1>
+    <p class="board-desc">The private, offline authenticator redrawn on warm paper stock with carbon ink and acid-lime signal. The Open Ring stays as the mark — now die-cut, stamped and printed.</p>
+  </div>
+  <div class="board-meta">03 SCREENS / ANDROID / 390 × 844<br>NO ACCOUNT · NO SERVER · NO CLOUD</div>
+</header>
+
+<main class="board" id="board">
+
+  <!-- 01 · UNLOCK -->
+  <figure class="device-fig" data-screen="unlock">
+    <div class="device">
+      <div class="screen screen-unlock">
+        <div class="wedge-wrap" aria-hidden="true"><div class="wedge"></div></div>
+        <div class="content unlock-content">
+          <div class="statusbar">
+            <span class="clock">9:41</span>
+            <span class="status-icons" aria-hidden="true">
+              <svg width="15" height="10" viewBox="0 0 15 10"><rect x="0" y="6.8" width="2.4" height="3.2" fill="currentColor"/><rect x="3.8" y="4.8" width="2.4" height="5.2" fill="currentColor"/><rect x="7.6" y="2.5" width="2.4" height="7.5" fill="currentColor"/><rect x="11.4" y="0.2" width="2.4" height="9.8" fill="currentColor"/></svg>
+              <svg width="14" height="10" viewBox="0 0 14 10"><path d="M1 3.4C3.6.9 10.4.9 13 3.4M3 5.8C4.7 4.1 9.3 4.1 11 5.8M5.3 8C6 7.2 8 7.2 8.7 8" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="7" cy="9.2" r=".75" fill="currentColor"/></svg>
+              <svg width="21" height="10" viewBox="0 0 21 10"><rect x=".7" y=".7" width="17" height="8.6" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.1"/><rect x="2.4" y="2.4" width="11.6" height="5.2" rx=".4" fill="currentColor"/><rect x="18.5" y="3.1" width="1.8" height="3.8" rx=".8" fill="currentColor"/></svg>
+            </span>
+          </div>
+
+          <div class="unlock-mast">
+            <div class="logo-frame"><div class="logo"><svg viewBox="0 0 108 108"><use href="#ring"/></svg></div></div>
+            <div>
+              <div class="unlock-wordmark">AuthX</div>
+              <div class="unlock-tag">PRIVATE AUTHENTICATOR / LOCAL ONLY</div>
+            </div>
+          </div>
+
+          <div class="ink-strip">
+            <span class="strip-sq"></span>
+            <span class="strip-text">VAULT LOCKED / PASSPHRASE REQUIRED</span>
+            <span class="strip-no">NO. 001</span>
+          </div>
+
+          <div class="unlock-title-row">
+            <div class="unlock-title">Unlock</div>
+            <div class="unlock-lede">Vault locked — unlock with biometrics or your passphrase.</div>
+          </div>
+
+          <div class="ticket-wrap">
+            <div class="sticker">Local only</div>
+            <div class="ticket-outer">
+              <div class="ticket-inner">
+                <div class="field-wrap">
+                  <span class="field-label">PASSPHRASE</span>
+                  <div class="pass-field">
+                    <span class="dots">••••••••••••</span>
+                    <button class="eye-btn" type="button" aria-label="Show passphrase">
+                      <svg viewBox="0 0 20 20"><use href="#ic-eye"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <button class="btn-unlock" id="unlock-btn" type="button">
+                  <span class="btn-label">UNLOCK</span>
+                  <span class="btn-arrow"><svg viewBox="0 0 20 20"><use href="#ic-arrow"/></svg></span>
+                </button>
+                <div class="or-row"><span></span><span class="or-text">OR</span><span></span></div>
+                <button class="btn-bio" type="button">
+                  <svg viewBox="0 0 20 20"><use href="#ic-fingerprint"/></svg>
+                  <span>UNLOCK WITH BIOMETRICS</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="unlock-proof-wrap">
+            <div class="unlock-proof">
+              <div class="proof-top"><span class="sq-lime"></span><span>LOCAL-ONLY VAULT</span><span class="serial">NO. 001</span></div>
+              <p class="proof-text">Codes are decrypted on this device only — no account, no server, no network permission.</p>
+              <div class="proof-bottom">
+                <div class="barcode"></div>
+                <div class="proof-meta">AES-256-GCM<br>NO INTERNET</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="unlock-foot"><span>AUTHX V1.0.0 / ANDROID KEYSTORE</span><span>NO TELEMETRY</span></div>
+        </div>
+        <div class="grain" aria-hidden="true"></div>
+        <div class="home-ind" aria-hidden="true"></div>
+      </div>
+    </div>
+    <figcaption class="figcaption"><b>01 / Unlock</b> — local-only ticket</figcaption>
+  </figure>
+
+  <!-- 02 · VAULT -->
+  <figure class="device-fig" data-screen="vault">
+    <div class="device">
+      <div class="screen screen-vault">
+        <div class="wedge-wrap" aria-hidden="true"><div class="wedge"></div></div>
+        <div class="content">
+          <div class="statusbar">
+            <span class="clock">9:41</span>
+            <span class="status-icons" aria-hidden="true">
+              <svg width="15" height="10" viewBox="0 0 15 10"><rect x="0" y="6.8" width="2.4" height="3.2" fill="currentColor"/><rect x="3.8" y="4.8" width="2.4" height="5.2" fill="currentColor"/><rect x="7.6" y="2.5" width="2.4" height="7.5" fill="currentColor"/><rect x="11.4" y="0.2" width="2.4" height="9.8" fill="currentColor"/></svg>
+              <svg width="14" height="10" viewBox="0 0 14 10"><path d="M1 3.4C3.6.9 10.4.9 13 3.4M3 5.8C4.7 4.1 9.3 4.1 11 5.8M5.3 8C6 7.2 8 7.2 8.7 8" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="7" cy="9.2" r=".75" fill="currentColor"/></svg>
+              <svg width="21" height="10" viewBox="0 0 21 10"><rect x=".7" y=".7" width="17" height="8.6" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.1"/><rect x="2.4" y="2.4" width="11.6" height="5.2" rx=".4" fill="currentColor"/><rect x="18.5" y="3.1" width="1.8" height="3.8" rx=".8" fill="currentColor"/></svg>
+            </span>
+          </div>
+
+          <div class="vault-header">
+            <div class="brand">
+              <div class="logo-frame"><div class="logo"><svg viewBox="0 0 108 108"><use href="#ring"/></svg></div></div>
+              <div>
+                <div class="wordmark">AuthX</div>
+                <div class="brand-sub">13 ACCOUNTS / UNLOCKED</div>
+              </div>
+            </div>
+            <div class="header-actions">
+              <span class="icon-wrap"><button class="icon-btn" type="button" aria-label="Settings"><svg viewBox="0 0 20 20"><use href="#ic-settings"/></svg></button></span>
+              <span class="icon-wrap"><button class="icon-btn" type="button" aria-label="Lock vault"><svg viewBox="0 0 20 20"><use href="#ic-lock"/></svg></button></span>
+              <span class="add-wrap"><button class="add-btn" type="button" aria-label="Add account"><span class="plus-square"><svg viewBox="0 0 20 20"><use href="#ic-plus"/></svg></span></button></span>
+            </div>
+          </div>
+
+          <div class="search" role="search">
+            <svg viewBox="0 0 20 20"><use href="#ic-search"/></svg>
+            <span>SEARCH ACCOUNTS</span>
+          </div>
+
+          <div class="chips" role="tablist" aria-label="Folders">
+            <button class="chip active" data-folder="all" type="button">ALL <b>13</b></button>
+            <button class="chip" data-folder="work" type="button">WORK <b>5</b></button>
+            <button class="chip" data-folder="personal" type="button">PERSONAL <b>3</b></button>
+          </div>
+
+          <section class="vault-slab" aria-label="Live codes">
+            <div class="slab-head">
+              <span class="slab-head-left"><i class="pip"></i>LIVE CODES / TAP TO COPY</span>
+              <span class="slab-head-right" id="shown-count">08 SHOWN / 13</span>
+            </div>
+
+            <div class="acct copied" role="button" tabindex="0" data-folder="work" data-id="github">
+              <span class="acct-left">
+                <span class="tile">GH</span>
+                <span class="acct-text"><span class="issuer">GITHUB <span class="slash">/</span><span class="folder-name">WORK</span></span><span class="acct-label">alex@xeroneon.dev</span></span>
+              </span>
+              <span class="acct-right">
+                <span class="code">482 913</span>
+                <span class="acct-state"><span class="pill active-pill" data-secs="17s">COPIED</span></span>
+              </span>
+              <span class="rail"><span style="width:58%"></span></span>
+            </div>
+
+            <div class="acct" role="button" tabindex="0" data-folder="personal" data-id="google">
+              <span class="acct-left">
+                <span class="tile">GG</span>
+                <span class="acct-text"><span class="issuer">GOOGLE <span class="slash">/</span><span class="folder-name">PERSONAL</span></span><span class="acct-label">alex@xeroneon.dev</span></span>
+              </span>
+              <span class="acct-right">
+                <span class="code">904 118</span>
+                <span class="acct-state"><span class="pill quiet" data-secs="12s">12s</span></span>
+              </span>
+              <span class="rail"><span style="width:40%"></span></span>
+            </div>
+
+            <div class="acct" role="button" tabindex="0" data-folder="work" data-id="cloudflare">
+              <span class="acct-left">
+                <span class="tile">CF</span>
+                <span class="acct-text"><span class="issuer">CLOUDFLARE <span class="slash">/</span><span class="folder-name">WORK</span></span><span class="acct-label">ops@xeroneon.dev</span></span>
+              </span>
+              <span class="acct-right">
+                <span class="code">731 604</span>
+                <span class="acct-state"><span class="pill quiet" data-secs="24s">24s</span></span>
+              </span>
+              <span class="rail"><span style="width:80%"></span></span>
+            </div>
+
+            <div class="acct" role="button" tabindex="0" data-folder="personal" data-id="proton">
+              <span class="acct-left">
+                <span class="tile">PR</span>
+                <span class="acct-text"><span class="issuer">PROTON MAIL <span class="slash">/</span><span class="folder-name">PERSONAL</span></span><span class="acct-label">alex@proton.me</span></span>
+              </span>
+              <span class="acct-right">
+                <span class="code">388 052</span>
+                <span class="acct-state"><span class="pill quiet" data-secs="8s">8s</span></span>
+              </span>
+              <span class="rail"><span style="width:27%"></span></span>
+            </div>
+
+            <div class="acct" role="button" tabindex="0" data-folder="work" data-id="aws">
+              <span class="acct-left">
+                <span class="tile">AW</span>
+                <span class="acct-text"><span class="issuer">AWS <span class="slash">/</span><span class="folder-name">WORK</span></span><span class="acct-label">ops@xeroneon.dev</span></span>
+              </span>
+              <span class="acct-right">
+                <span class="code">615 247</span>
+                <span class="acct-state"><span class="pill quiet" data-secs="19s">19s</span></span>
+              </span>
+              <span class="rail"><span style="width:63%"></span></span>
+            </div>
+
+            <div class="acct" role="button" tabindex="0" data-folder="personal" data-id="signal">
+              <span class="acct-left">
+                <span class="tile">SG</span>
+                <span class="acct-text"><span class="issuer">SIGNAL <span class="slash">/</span><span class="folder-name">PERSONAL</span></span><span class="acct-label">alex@proton.me</span></span>
+              </span>
+              <span class="acct-right">
+                <span class="code">209 776</span>
+                <span class="acct-state"><span class="pill quiet" data-secs="21s">21s</span></span>
+              </span>
+              <span class="rail"><span style="width:70%"></span></span>
+            </div>
+
+            <div class="acct" role="button" tabindex="0" data-folder="work" data-id="stripe">
+              <span class="acct-left">
+                <span class="tile">ST</span>
+                <span class="acct-text"><span class="issuer">STRIPE <span class="slash">/</span><span class="folder-name">WORK</span></span><span class="acct-label">ops@xeroneon.dev</span></span>
+              </span>
+              <span class="acct-right">
+                <span class="code">350 914</span>
+                <span class="acct-state"><span class="pill quiet" data-secs="15s">15s</span></span>
+              </span>
+              <span class="rail"><span style="width:50%"></span></span>
+            </div>
+
+            <div class="acct hotp" role="button" tabindex="0" data-folder="work" data-id="acme" data-counter="6">
+              <span class="acct-left">
+                <span class="tile">AC</span>
+                <span class="acct-text"><span class="issuer">ACME VPN <span class="slash">/</span><span class="folder-name">WORK</span></span><span class="acct-label">ops@xeroneon.dev</span></span>
+              </span>
+              <span class="acct-right">
+                <span class="code">287 922</span>
+                <span class="acct-state"><span class="pill quiet hotp-pill">HOTP #6</span><button class="next-code" type="button">NEXT →</button></span>
+              </span>
+            </div>
+          </section>
+
+          <div class="vault-foot">
+            <span class="foot-left"><i class="sq-lime"></i>LOCAL VAULT / AES-256-GCM</span>
+            <span class="barcode-mini"></span>
+            <span>NO. 001</span>
+          </div>
+        </div>
+        <div class="grain" aria-hidden="true"></div>
+        <div class="home-ind" aria-hidden="true"></div>
+      </div>
+    </div>
+    <figcaption class="figcaption"><b>02 / Vault</b> — ink receipt slab, live codes</figcaption>
+  </figure>
+
+  <!-- 03 · SETTINGS -->
+  <figure class="device-fig" data-screen="settings">
+    <div class="device">
+      <div class="screen screen-settings">
+        <div class="wedge-wrap" aria-hidden="true"><div class="wedge"></div></div>
+        <div class="content">
+          <div class="statusbar">
+            <span class="clock">9:41</span>
+            <span class="status-icons" aria-hidden="true">
+              <svg width="15" height="10" viewBox="0 0 15 10"><rect x="0" y="6.8" width="2.4" height="3.2" fill="currentColor"/><rect x="3.8" y="4.8" width="2.4" height="5.2" fill="currentColor"/><rect x="7.6" y="2.5" width="2.4" height="7.5" fill="currentColor"/><rect x="11.4" y="0.2" width="2.4" height="9.8" fill="currentColor"/></svg>
+              <svg width="14" height="10" viewBox="0 0 14 10"><path d="M1 3.4C3.6.9 10.4.9 13 3.4M3 5.8C4.7 4.1 9.3 4.1 11 5.8M5.3 8C6 7.2 8 7.2 8.7 8" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="7" cy="9.2" r=".75" fill="currentColor"/></svg>
+              <svg width="21" height="10" viewBox="0 0 21 10"><rect x=".7" y=".7" width="17" height="8.6" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.1"/><rect x="2.4" y="2.4" width="11.6" height="5.2" rx=".4" fill="currentColor"/><rect x="18.5" y="3.1" width="1.8" height="3.8" rx=".8" fill="currentColor"/></svg>
+            </span>
+          </div>
+
+          <div class="settings-head">
+            <button class="icon-btn sm" type="button" aria-label="Back"><svg viewBox="0 0 20 20"><use href="#ic-back"/></svg></button>
+            <div class="settings-heading">
+              <div class="settings-title">Settings</div>
+              <div class="settings-sub">13 ACCOUNTS / UNLOCKED / PAPER SIGNAL</div>
+            </div>
+          </div>
+          <div class="settings-rule"></div>
+
+          <div class="settings-scroll">
+            <div class="card-wrap"><div class="card"><div class="card-inner">
+              <div class="card-head"><span>SECURITY</span><span class="head-sq"></span></div>
+              <div class="srow">
+                <div class="srow-main"><div class="srow-title">Biometric unlock</div><div class="srow-sub">On — tap to turn off</div></div>
+                <button class="switch on" type="button" aria-label="Biometric unlock" aria-pressed="true" data-on="On — tap to turn off" data-off="Off — unlock with fingerprint, face or your screen lock"></button>
+              </div>
+              <div class="srow">
+                <div class="srow-main"><div class="srow-title">Keystore key protection</div><div class="srow-sub">Hardware-backed (TEE) — vault key wrapped by Android Keystore</div></div>
+                <span class="tag">TEE</span>
+              </div>
+              <div class="sblock">
+                <div class="sblock-title">Auto-lock after leaving the app</div>
+                <div class="pilltoggle" role="radiogroup" aria-label="Auto-lock after leaving the app">
+                  <span class="active" role="radio" aria-checked="true">IMMEDIATELY</span>
+                  <span role="radio" aria-checked="false">15 S</span>
+                  <span role="radio" aria-checked="false">1 MIN</span>
+                </div>
+                <div class="sblock-note">During a delay the vault key stays in memory; immediately is most private.</div>
+              </div>
+              <div class="srow">
+                <div class="srow-main"><div class="srow-title">Change passphrase</div><div class="srow-sub">Re-wraps the vault key; biometric unlock turns off</div></div>
+                <button class="arrow-sq" type="button" aria-label="Change passphrase"><svg viewBox="0 0 20 20"><use href="#ic-chev"/></svg></button>
+              </div>
+            </div></div></div>
+
+            <div class="card-wrap"><div class="card"><div class="card-inner">
+              <div class="card-head"><span>APPEARANCE</span><span class="head-sq"></span></div>
+              <div class="srow">
+                <div class="srow-main"><div class="srow-title">Privacy screen</div><div class="srow-sub">On — codes stay hidden until you tap to reveal</div></div>
+                <button class="switch on" type="button" aria-label="Privacy screen" aria-pressed="true" data-on="On — codes stay hidden until you tap to reveal" data-off="Off — codes are visible as soon as the vault unlocks"></button>
+              </div>
+              <div class="srow">
+                <div class="srow-main"><div class="srow-title">Material You colors</div><div class="srow-sub">Off — using Signal lime; turn on to follow your wallpaper colors</div></div>
+                <button class="switch" type="button" aria-label="Material You colors" aria-pressed="false" data-on="On — following your wallpaper and system colors" data-off="Off — using Signal lime; turn on to follow your wallpaper colors"></button>
+              </div>
+            </div></div></div>
+
+            <div class="card-wrap"><div class="card"><div class="card-inner">
+              <div class="card-head"><span>BACKUP</span><span class="head-sq"></span></div>
+              <div class="srow">
+                <div class="srow-main"><div class="srow-title">Backup health</div><div class="srow-sub">Last encrypted backup: 2 days ago</div></div>
+                <span class="tag">FRESH</span>
+              </div>
+              <div class="srow">
+                <div class="srow-main"><div class="srow-title">Export encrypted backup</div><div class="srow-sub">AES-256-GCM file protected by a backup passphrase</div></div>
+                <button class="arrow-sq" type="button" aria-label="Export encrypted backup"><svg viewBox="0 0 20 20"><use href="#ic-chev"/></svg></button>
+              </div>
+            </div></div></div>
+
+            <div class="card-wrap"><div class="card"><div class="card-inner">
+              <div class="card-head"><span>RESTORE</span><span class="head-sq"></span></div>
+              <div class="srow">
+                <div class="srow-main"><div class="srow-title">Import file</div><div class="srow-sub">AuthX backup, Ente Auth, Aegis/2FAS, Google Authenticator or otpauth text</div></div>
+                <button class="arrow-sq" type="button" aria-label="Import file"><svg viewBox="0 0 20 20"><use href="#ic-chev"/></svg></button>
+              </div>
+            </div></div></div>
+
+            <div class="card-wrap"><div class="card"><div class="card-inner">
+              <div class="card-head"><span>ABOUT</span><span class="head-sq"></span></div>
+              <div class="srow">
+                <div class="srow-main"><div class="srow-title">About &amp; licenses</div><div class="srow-sub">AuthX 1.0.0 (build 10000) · license, credits and source links</div></div>
+                <button class="arrow-sq" type="button" aria-label="About and licenses"><svg viewBox="0 0 20 20"><use href="#ic-chev"/></svg></button>
+              </div>
+            </div></div></div>
+          </div>
+
+          <div class="settings-foot">
+            <span>LOCAL-ONLY VAULT / NO INTERNET PERMISSION</span>
+            <span>NO. 001</span>
+          </div>
+        </div>
+        <div class="grain" aria-hidden="true"></div>
+        <div class="home-ind" aria-hidden="true"></div>
+      </div>
+    </div>
+    <figcaption class="figcaption"><b>03 / Settings</b> — ink-header cards</figcaption>
+  </figure>
+
+</main>
+
+<section class="board-spec" aria-label="Design tokens">
+  <span class="spec-item"><span class="swatches"><i class="swatch" style="background:#f0efe8"></i><i class="swatch" style="background:#fbfaf4"></i><i class="swatch" style="background:#0a0b09"></i><i class="swatch" style="background:#c8ff14"></i></span> PAPER / INK / SIGNAL LIME</span>
+  <span class="spec-item">ARCHIVO 100–900 <span style="opacity:.4">/</span> ANTON <span style="opacity:.4">/</span> IBM PLEX MONO</span>
+  <span class="spec-item">DIE-CUT CORNERS <span style="opacity:.4">/</span> HARD OFFSET SHADOWS <span style="opacity:.4">/</span> PAPER GRAIN</span>
+</section>
+<div class="board-foot">AuthX Paper Signal — concept mockup only. Open Ring mark adapted from the shipped AuthX icon; not connected to the production theme.</div>
+
+<script>
+(function(){
+  var p = new URLSearchParams(location.search);
+  var only = p.get('only');
+  if (only) {
+    document.body.classList.add('single');
+    document.querySelectorAll('.device-fig').forEach(function(fig){
+      if (fig.dataset.screen !== only) fig.remove();
+    });
+    if (p.get('raw')) document.body.classList.add('raw');
+  }
+
+  /* Folder filters */
+  var chips = Array.prototype.slice.call(document.querySelectorAll('.chip'));
+  var rows = Array.prototype.slice.call(document.querySelectorAll('.acct'));
+  var shown = document.getElementById('shown-count');
+  function applyFilter(folder){
+    var visible = 0;
+    rows.forEach(function(r){
+      var show = folder === 'all' || r.dataset.folder === folder;
+      r.style.display = show ? '' : 'none';
+      if (show) visible++;
+    });
+    if (shown) shown.textContent = String(visible).padStart(2,'0') + ' SHOWN / 13';
+  }
+  chips.forEach(function(c){
+    c.addEventListener('click', function(){
+      chips.forEach(function(x){ x.classList.toggle('active', x === c); });
+      applyFilter(c.dataset.folder);
+    });
+  });
+
+  /* Tap a row to copy: one lime row, the rest go back to seconds */
+  rows.forEach(function(row){
+    row.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click(); }
+    });
+    row.addEventListener('click', function(e){
+      if (e.target.closest('.next-code')) return;
+      rows.forEach(function(r){
+        if (r === row) return;
+        r.classList.remove('copied');
+        var old = r.querySelector('.pill[data-secs]');
+        if (old) { old.textContent = old.dataset.secs; old.classList.remove('active-pill'); old.classList.add('quiet'); }
+      });
+      row.classList.add('copied');
+      var pill = row.querySelector('.pill[data-secs]');
+      if (pill) { pill.textContent = 'COPIED'; pill.classList.remove('quiet'); pill.classList.add('active-pill'); }
+    });
+  });
+
+  /* HOTP explicit advance */
+  document.querySelectorAll('.next-code').forEach(function(btn){
+    btn.addEventListener('click', function(e){
+      e.stopPropagation();
+      var row = btn.closest('.acct');
+      var n = parseInt(row.dataset.counter || '6', 10) + 1;
+      row.dataset.counter = String(n);
+      var code = row.querySelector('.code');
+      if (code) code.textContent = n === 7 ? '162 583' : '287 922';
+      var pill = row.querySelector('.hotp-pill');
+      if (pill) pill.textContent = 'HOTP #' + n;
+    });
+  });
+
+  /* Settings switches */
+  document.querySelectorAll('.switch').forEach(function(sw){
+    sw.addEventListener('click', function(){
+      var on = sw.classList.toggle('on');
+      sw.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var row = sw.closest('.srow');
+      var sub = row ? row.querySelector('.srow-sub') : null;
+      if (sub && sw.dataset.on && sw.dataset.off) sub.textContent = on ? sw.dataset.on : sw.dataset.off;
+    });
+  });
+
+  /* Segmented auto-lock */
+  document.querySelectorAll('.pilltoggle').forEach(function(pt){
+    var opts = Array.prototype.slice.call(pt.querySelectorAll('span'));
+    opts.forEach(function(opt){
+      opt.addEventListener('click', function(){
+        opts.forEach(function(o){
+          var active = o === opt;
+          o.classList.toggle('active', active);
+          o.setAttribute('aria-checked', active ? 'true' : 'false');
+        });
+      });
+    });
+  });
+
+  /* Unlock button demo state */
+  var unlockBtn = document.getElementById('unlock-btn');
+  if (unlockBtn) {
+    unlockBtn.addEventListener('click', function(){
+      var label = unlockBtn.querySelector('.btn-label');
+      if (!label || unlockBtn.disabled) return;
+      label.textContent = 'UNLOCKING…';
+      unlockBtn.disabled = true;
+      setTimeout(function(){
+        label.textContent = 'UNLOCKED';
+        unlockBtn.style.opacity = '.82';
+      }, 700);
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -2,147 +2,247 @@ package dev.xeroneon.authx.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import dev.xeroneon.authx.core.Appearance
+import kotlin.random.Random
 
-private val AuthTypography = Typography().let { base ->
-    base.copy(
-        headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
-        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
-        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
-        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
-        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        titleSmall = base.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-        labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-    )
-}
-
-private val AuthShapes = Shapes(
-    extraSmall = RoundedCornerShape(12.dp),
-    small = RoundedCornerShape(16.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(26.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+private val AxShapes = Shapes(
+    extraSmall = AxCutTiny,
+    small = AxCutSmall,
+    medium = AxCut,
+    large = AxCut,
+    extraLarge = AxCut,
 )
 
 @Composable
 fun AuthXTheme(
-    dark: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = false,
+    mode: Appearance.ThemeMode = Appearance.ThemeMode.SYSTEM,
+    dynamicAccent: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val dark = when (mode) {
+        Appearance.ThemeMode.LIGHT -> false
+        Appearance.ThemeMode.DARK -> true
+        Appearance.ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
     val context = LocalContext.current
-    val useDynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val scheme = if (useDynamic) {
-        // Material You: wallpaper-derived tonal palette and contrast pairs from the system.
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else if (dark) {
+    val accent = remember(dynamicAccent) {
+        if (dynamicAccent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            materialYouAccent(context)
+        } else {
+            AxLimeDefault
+        }
+    }
+    SideEffect { setAxAccent(accent) }
+    val colors = if (dark) {
+        AxCarbonSignal.copy(
+            accent = accent,
+            onAccent = AxInk,
+            accentSoft = accent.copy(alpha = 0.16f),
+            signal = accent,
+            onSignal = AxInk,
+        )
+    } else {
+        AxPaperSignal.copy(
+            accent = AxInk,
+            onAccent = accent,
+            accentSoft = accent,
+            signal = accent,
+            onSignal = AxInk,
+        )
+    }
+    val scheme = if (dark) {
         darkColorScheme(
-            primary = AuthXColors.accentBright,
-            onPrimary = Color(0xFF05201D),
-            primaryContainer = Color(0xFF123C3A),
-            onPrimaryContainer = Color(0xFFC9F7F0),
-            secondaryContainer = AuthXColors.surfaceVariantDark,
-            onSecondaryContainer = AuthXColors.textDark,
-            tertiary = Color(0xFF38BDF8),
-            onTertiary = Color(0xFF04222F),
-            background = AuthXColors.bgDark,
-            onBackground = AuthXColors.textDark,
-            surface = AuthXColors.surfaceDark,
-            onSurface = AuthXColors.textDark,
-            surfaceVariant = AuthXColors.surfaceVariantDark,
-            onSurfaceVariant = AuthXColors.textMutedDark,
-            surfaceContainer = AuthXColors.surfaceContainerDark,
-            surfaceContainerHigh = AuthXColors.surfaceVariantDark,
-            outline = AuthXColors.outlineDark,
-            outlineVariant = AuthXColors.outlineSoftDark,
-            error = AuthXColors.dangerDark,
-            onError = Color(0xFF2A0A0A),
+            primary = colors.accent,
+            onPrimary = colors.onAccent,
+            primaryContainer = colors.accentSoft,
+            onPrimaryContainer = colors.text,
+            secondary = colors.textMuted,
+            onSecondary = colors.bg,
+            secondaryContainer = colors.surfaceRaised,
+            onSecondaryContainer = colors.text,
+            tertiary = colors.signal,
+            onTertiary = colors.onSignal,
+            background = colors.bg,
+            onBackground = colors.text,
+            surface = colors.surface,
+            onSurface = colors.text,
+            surfaceVariant = colors.surfaceRaised,
+            onSurfaceVariant = colors.textMuted,
+            outline = colors.borderStrong,
+            outlineVariant = colors.border,
+            error = colors.danger,
+            onError = AxInk,
+            surfaceContainer = colors.surface,
+            surfaceContainerLow = colors.surface,
+            surfaceContainerLowest = colors.bg,
+            surfaceContainerHigh = colors.surfaceRaised,
+            surfaceContainerHighest = colors.surfaceHover,
         )
     } else {
         lightColorScheme(
-            primary = AuthXColors.accent,
-            onPrimary = Color.White,
-            primaryContainer = Color(0xFFD2F3EE),
-            onPrimaryContainer = Color(0xFF063B35),
-            secondaryContainer = AuthXColors.surfaceVariantLight,
-            onSecondaryContainer = AuthXColors.textLight,
-            tertiary = Color(0xFF0E7490),
-            onTertiary = Color.White,
-            background = AuthXColors.bgLight,
-            onBackground = AuthXColors.textLight,
-            surface = AuthXColors.surfaceLight,
-            onSurface = AuthXColors.textLight,
-            surfaceVariant = AuthXColors.surfaceVariantLight,
-            onSurfaceVariant = AuthXColors.textMutedLight,
-            surfaceContainer = AuthXColors.surfaceContainerLight,
-            surfaceContainerHigh = AuthXColors.surfaceVariantLight,
-            outline = AuthXColors.outlineLight,
-            outlineVariant = AuthXColors.outlineSoftLight,
-            error = AuthXColors.dangerLight,
-            onError = Color.White,
+            primary = colors.accent,
+            onPrimary = colors.onAccent,
+            primaryContainer = colors.accentSoft,
+            onPrimaryContainer = colors.onSignal,
+            secondary = colors.textMuted,
+            onSecondary = colors.surface,
+            secondaryContainer = colors.surfaceRaised,
+            onSecondaryContainer = colors.text,
+            tertiary = colors.signal,
+            onTertiary = colors.onSignal,
+            background = colors.bg,
+            onBackground = colors.text,
+            surface = colors.surface,
+            onSurface = colors.text,
+            surfaceVariant = colors.surfaceRaised,
+            onSurfaceVariant = colors.textMuted,
+            outline = colors.borderStrong,
+            outlineVariant = colors.border,
+            error = colors.danger,
+            onError = AxPaperHi,
+            surfaceContainer = colors.surface,
+            surfaceContainerLow = colors.surface,
+            surfaceContainerLowest = colors.bg,
+            surfaceContainerHigh = colors.surfaceRaised,
+            surfaceContainerHighest = colors.surfaceHover,
         )
     }
-    MaterialTheme(colorScheme = scheme, typography = AuthTypography, shapes = AuthShapes, content = content)
+    CompositionLocalProvider(LocalAx provides colors) {
+        MaterialTheme(colorScheme = scheme, typography = AxTypography, shapes = AxShapes) {
+            CompositionLocalProvider(
+                LocalTextStyle provides TextStyle(fontFamily = AxSans, fontSize = 14.sp, color = colors.text),
+                content = content,
+            )
+        }
+    }
 }
 
 /**
- * Screen backdrop: a deep vertical wash with a soft primary glow bleeding in from the top-right
- * (plus a faint tertiary glint bottom-left in dark mode). Derived from the active color scheme
- * so it follows Material You too. Cheap to draw, no bitmaps, no network.
+ * Paper Signal field: warm paper (or carbon) with the acid-lime ink wedge bleeding off the
+ * top-right corner, plus a faint deterministic paper grain. In Carbon the wedge starts below
+ * the top chrome (150dp) so paper controls are never placed directly on bright lime.
  */
+fun Modifier.axField(colors: AxColors, wedge: Boolean = true): Modifier = drawBehind {
+    drawRect(colors.bg)
+    val w = size.width
+    val h = size.height
+    if (wedge) {
+        val ww = 0.48f * w
+        val left = w * 1.14f - ww
+        val top = -30.dp.toPx()
+        val hh = 245.dp.toPx()
+        fun px(u: Float) = left + u * ww
+        fun py(v: Float) = top + v * hh
+        val wedgePath = Path().apply {
+            moveTo(px(0.52f), py(0f))
+            lineTo(px(1f), py(0f))
+            lineTo(px(1f), py(1f))
+            lineTo(px(0.18f), py(1f))
+            lineTo(px(0.30f), py(0.74f))
+            lineTo(px(0.08f), py(0.52f))
+            lineTo(px(0.42f), py(0.34f))
+            close()
+        }
+        if (colors.dark) {
+            clipRect(top = 120.dp.toPx()) {
+                drawPath(wedgePath, colors.signal)
+            }
+        } else {
+            drawPath(wedgePath, colors.signal)
+        }
+    }
+    // Faint print grain; fixed seed so it never flickers between frames.
+    val rnd = Random(0x41584C)
+    val count = ((w * h) / 5200f).toInt().coerceIn(120, 420)
+    val grain = (if (colors.dark) colors.text else colors.text).copy(alpha = if (colors.dark) 0.035f else 0.04f)
+    repeat(count) {
+        val x = rnd.nextFloat() * w
+        val y = rnd.nextFloat() * h
+        val r = 0.8f + rnd.nextFloat() * 1.3f
+        drawCircle(color = grain, radius = r, center = Offset(x, y))
+    }
+}
+
+/** Offset hard shadow for die-cut cards. Call before clip/background on the same modifier chain. */
+fun Modifier.axOffsetShadow(
+    colors: AxColors,
+    cut: Dp = 14.dp,
+    x: Dp = 3.dp,
+    y: Dp = 3.dp,
+): Modifier = drawBehind {
+    val c = cut.toPx()
+    val ox = x.toPx()
+    val oy = y.toPx()
+    val w = size.width
+    val h = size.height
+    val path = Path().apply {
+        moveTo(ox, oy)
+        lineTo(ox + w - c, oy)
+        lineTo(ox + w, oy + c)
+        lineTo(ox + w, oy + h)
+        lineTo(ox + c, oy + h)
+        lineTo(ox, oy + h - c)
+        close()
+    }
+    drawPath(path, colors.shadow.copy(alpha = if (colors.dark) 0.42f else 0.20f))
+}
+
+/** Offset shadow for a slab cut only at the top-right (Vault receipt slab). */
+fun Modifier.axTopCutShadow(
+    colors: AxColors,
+    cut: Dp = 18.dp,
+    x: Dp = 4.dp,
+    y: Dp = 4.dp,
+): Modifier = drawBehind {
+    val c = cut.toPx()
+    val ox = x.toPx()
+    val oy = y.toPx()
+    val w = size.width
+    val h = size.height
+    val path = Path().apply {
+        moveTo(ox, oy)
+        lineTo(ox + w - c, oy)
+        lineTo(ox + w, oy + c)
+        lineTo(ox + w, oy + h)
+        lineTo(ox, oy + h)
+        close()
+    }
+    drawPath(path, colors.shadow.copy(alpha = if (colors.dark) 0.45f else 0.22f))
+}
+
+/** Keeps status/navigation icon contrast aligned with the active Paper or Carbon field. */
 @Composable
-fun Modifier.vaultBackground(): Modifier {
-    val bg = MaterialTheme.colorScheme.background
-    val primary = MaterialTheme.colorScheme.primary
-    val tertiary = MaterialTheme.colorScheme.tertiary
-    val dark = bg.luminance() < 0.5f
-    val bottom = if (dark) lerp(bg, Color.Black, 0.38f) else lerp(bg, primary, 0.08f)
-    return drawBehind {
-        drawRect(brush = Brush.verticalGradient(listOf(bg, bottom)))
-        val cx = size.width * 0.88f
-        val cy = size.height * -0.03f
-        val radius = size.width * 0.95f
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(primary.copy(alpha = if (dark) 0.17f else 0.09f), Color.Transparent),
-                center = Offset(cx, cy),
-                radius = radius,
-            ),
-            radius = radius,
-            center = Offset(cx, cy),
-        )
-        if (dark) {
-            val cx2 = size.width * 0.04f
-            val cy2 = size.height * 0.86f
-            val r2 = size.width * 0.8f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(tertiary.copy(alpha = 0.055f), Color.Transparent),
-                    center = Offset(cx2, cy2),
-                    radius = r2,
-                ),
-                radius = r2,
-                center = Offset(cx2, cy2),
-            )
+fun ApplySystemBars(dark: Boolean) {
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
         }
     }
 }

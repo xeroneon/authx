@@ -1,27 +1,23 @@
 package dev.xeroneon.authx.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,19 +33,28 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.xeroneon.authx.AuthXController
 import dev.xeroneon.authx.core.CodeFormat
-import dev.xeroneon.authx.core.OtpAlgorithms
 import dev.xeroneon.authx.core.GoogleMigration
+import dev.xeroneon.authx.core.OtpAlgorithms
 import dev.xeroneon.authx.core.OtpAuthParser
 import dev.xeroneon.authx.core.OtpType
 import dev.xeroneon.authx.core.VaultAccount
-import dev.xeroneon.authx.ui.components.Glyph
+import dev.xeroneon.authx.ui.components.AxButton
+import dev.xeroneon.authx.ui.components.AxFieldLabel
+import dev.xeroneon.authx.ui.components.AxOutlineButton
 import dev.xeroneon.authx.ui.components.GlyphButton
 import dev.xeroneon.authx.ui.components.GlyphKind
+import dev.xeroneon.authx.ui.components.PaperScreenHeader
+import dev.xeroneon.authx.ui.components.PaperTicket
 import dev.xeroneon.authx.ui.components.PillToggle
 import dev.xeroneon.authx.ui.components.authxFieldColors
-import dev.xeroneon.authx.ui.theme.vaultBackground
+import dev.xeroneon.authx.ui.theme.AxCut
+import dev.xeroneon.authx.ui.theme.AxCutSmall
+import dev.xeroneon.authx.ui.theme.AxTypography
+import dev.xeroneon.authx.ui.theme.LocalAx
+import dev.xeroneon.authx.ui.theme.axField
 
 private enum class FormMode { Manual, PasteLink }
 
@@ -71,6 +76,7 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
     var linkText by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val colors = LocalAx.current
 
     val algos = OtpAlgorithms.all
     val digitOptions = listOf(6, 8)
@@ -123,54 +129,43 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .vaultBackground()
+            .axField(colors)
             .systemBarsPadding()
             .imePadding(),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 10.dp, top = 8.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            GlyphButton(
-                kind = GlyphKind.Back,
-                contentDescription = "Cancel",
-                onClick = { controller.closeForm() },
-            )
-            Text(
-                text = if (editing) "Edit account" else "Add account",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(start = 4.dp).weight(1f),
-            )
-            if (editing && account != null) {
-                GlyphButton(
-                    kind = GlyphKind.Trash,
-                    contentDescription = "Delete account",
-                    onClick = { confirmDelete = true },
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            }
-        }
+        PaperScreenHeader(
+            title = if (editing) "Edit account" else "Add account",
+            subtitle = if (editing) "UPDATE ACCOUNT / LOCAL VAULT" else "MANUAL / PASTE LINK / SCAN QR",
+            onBack = { controller.closeForm() },
+            backDescription = "Cancel",
+            trailing = {
+                if (editing && account != null) {
+                    GlyphButton(
+                        kind = GlyphKind.Trash,
+                        contentDescription = "Delete account",
+                        onClick = { confirmDelete = true },
+                        tint = colors.danger,
+                    )
+                }
+            },
+        )
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .padding(top = 8.dp, bottom = 28.dp),
         ) {
             if (!editing) {
-                OutlinedButton(
-                    onClick = { controller.openScanner() },
+                AxOutlineButton(
+                    label = "Scan QR code",
+                    icon = GlyphKind.Scan,
                     enabled = !controller.busy,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                ) {
-                    Glyph(GlyphKind.Scan, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Scan QR code")
-                }
-                Spacer(Modifier.height(12.dp))
+                    onClick = { controller.openScanner() },
+                )
+                Spacer(Modifier.height(10.dp))
                 PillToggle(
                     options = listOf("Manual", "Paste link"),
                     selectedIndex = if (mode == FormMode.Manual) 0 else 1,
@@ -180,193 +175,198 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
                         controller.clearSaveError()
                     },
                 )
+                Spacer(Modifier.height(12.dp))
             }
 
             if (mode == FormMode.Manual) {
-                OutlinedTextField(
-                    value = issuer,
-                    onValueChange = { issuer = it; formError = null; controller.clearSaveError() },
-                    label = { Text("Issuer (optional)") },
-                    singleLine = true,
-                    enabled = !controller.busy,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = authxFieldColors(),
-                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-                )
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = { label = it; formError = null; controller.clearSaveError() },
-                    label = { Text("Account / label (optional)") },
-                    singleLine = true,
-                    enabled = !controller.busy,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = authxFieldColors(),
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                )
-                OutlinedTextField(
-                    value = folder,
-                    onValueChange = { folder = it; formError = null; controller.clearSaveError() },
-                    label = { Text("Folder (optional)") },
-                    singleLine = true,
-                    enabled = !controller.busy,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = authxFieldColors(),
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                )
-                OutlinedTextField(
-                    value = secret,
-                    onValueChange = { secret = it; formError = null; controller.clearSaveError() },
-                    label = { Text("Secret key (Base32)") },
-                    singleLine = true,
-                    enabled = !controller.busy,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = authxFieldColors(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Ascii,
-                        capitalization = KeyboardCapitalization.Characters,
-                        imeAction = ImeAction.Done,
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { submitManual() }),
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                )
-                Text(
-                    text = "Type",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
-                )
-                PillToggle(
-                    options = listOf("TOTP", "HOTP"),
-                    selectedIndex = if (otpType == OtpType.HOTP) 1 else 0,
-                    onSelect = { index ->
-                        otpType = if (index == 1) OtpType.HOTP else OtpType.TOTP
-                        formError = null
-                        controller.clearSaveError()
-                    },
-                    enabled = !controller.busy,
-                )
-                if (otpType == OtpType.HOTP) {
+                PaperTicket(contentPadding = PaddingValues(16.dp)) {
                     OutlinedTextField(
-                        value = counterText,
-                        onValueChange = { counterText = it.filter { ch -> ch.isDigit() }; formError = null; controller.clearSaveError() },
-                        label = { Text("Counter") },
+                        value = issuer,
+                        onValueChange = { issuer = it; formError = null; controller.clearSaveError() },
+                        label = { AxFieldLabel("Issuer (optional)") },
                         singleLine = true,
                         enabled = !controller.busy,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { submitManual() }),
-                        shape = RoundedCornerShape(16.dp),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        shape = AxCutSmall,
+                        colors = authxFieldColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = label,
+                        onValueChange = { label = it; formError = null; controller.clearSaveError() },
+                        label = { AxFieldLabel("Account / label (optional)") },
+                        singleLine = true,
+                        enabled = !controller.busy,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        shape = AxCutSmall,
                         colors = authxFieldColors(),
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                     )
-                    Text(
-                        text = "Counter-based (RFC 4226). Use \u201cNext code\u201d on the account after each code is used.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
-                TextButton(
-                    onClick = { advanced = !advanced },
-                    modifier = Modifier.padding(top = 4.dp),
-                ) {
-                    Text(if (advanced) "Hide advanced options" else "Advanced options")
-                }
-                if (advanced) {
-                    Text(
-                        text = "Algorithm",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
-                    )
-                    PillToggle(
-                        options = algos,
-                        selectedIndex = algos.indexOf(algorithm).coerceAtLeast(0),
-                        onSelect = { algorithm = algos[it] },
+                    OutlinedTextField(
+                        value = folder,
+                        onValueChange = { folder = it; formError = null; controller.clearSaveError() },
+                        label = { AxFieldLabel("Folder (optional)") },
+                        singleLine = true,
                         enabled = !controller.busy,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        shape = AxCutSmall,
+                        colors = authxFieldColors(),
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    )
+                    OutlinedTextField(
+                        value = secret,
+                        onValueChange = { secret = it; formError = null; controller.clearSaveError() },
+                        label = { AxFieldLabel("Secret key (Base32)") },
+                        singleLine = true,
+                        enabled = !controller.busy,
+                        textStyle = AxTypography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                        shape = AxCutSmall,
+                        colors = authxFieldColors(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Ascii,
+                            capitalization = KeyboardCapitalization.Characters,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { submitManual() }),
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                     )
                     Text(
-                        text = "Digits",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "TYPE",
+                        style = AxTypography.labelSmall,
+                        color = colors.textSubtle,
                         modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
                     )
                     PillToggle(
-                        options = digitChoices.map { it.toString() },
-                        selectedIndex = digitChoices.indexOf(digits).coerceAtLeast(0),
-                        onSelect = { digits = digitChoices[it] },
+                        options = listOf("TOTP", "HOTP"),
+                        selectedIndex = if (otpType == OtpType.HOTP) 1 else 0,
+                        onSelect = { index ->
+                            otpType = if (index == 1) OtpType.HOTP else OtpType.TOTP
+                            formError = null
+                            controller.clearSaveError()
+                        },
                         enabled = !controller.busy,
                     )
-                    if (otpType == OtpType.TOTP) {
+                    if (otpType == OtpType.HOTP) {
+                        OutlinedTextField(
+                            value = counterText,
+                            onValueChange = { counterText = it.filter { ch -> ch.isDigit() }; formError = null; controller.clearSaveError() },
+                            label = { AxFieldLabel("Counter") },
+                            singleLine = true,
+                            enabled = !controller.busy,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { submitManual() }),
+                            shape = AxCutSmall,
+                            colors = authxFieldColors(),
+                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                        )
                         Text(
-                            text = "Period (seconds)",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = "Counter-based (RFC 4226). Use \u201cNext code\u201d on the account after each code is used.",
+                            style = AxTypography.bodySmall,
+                            color = colors.textMuted,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                    TextButton(
+                        onClick = { advanced = !advanced },
+                        modifier = Modifier.padding(top = 2.dp),
+                    ) {
+                        Text(
+                            text = (if (advanced) "Hide advanced options" else "Advanced options").uppercase(),
+                            style = AxTypography.labelLarge,
+                            color = colors.accent,
+                        )
+                    }
+                    if (advanced) {
+                        Text(
+                            text = "ALGORITHM",
+                            style = AxTypography.labelSmall,
+                            color = colors.textSubtle,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
+                        )
+                        PillToggle(
+                            options = algos,
+                            selectedIndex = algos.indexOf(algorithm).coerceAtLeast(0),
+                            onSelect = { algorithm = algos[it] },
+                            enabled = !controller.busy,
+                        )
+                        Text(
+                            text = "DIGITS",
+                            style = AxTypography.labelSmall,
+                            color = colors.textSubtle,
                             modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
                         )
                         PillToggle(
-                            options = periodChoices.map { "${it}s" },
-                            selectedIndex = periodChoices.indexOf(period).coerceAtLeast(0),
-                            onSelect = { period = periodChoices[it] },
+                            options = digitChoices.map { it.toString() },
+                            selectedIndex = digitChoices.indexOf(digits).coerceAtLeast(0),
+                            onSelect = { digits = digitChoices[it] },
                             enabled = !controller.busy,
                         )
+                        if (otpType == OtpType.TOTP) {
+                            Text(
+                                text = "PERIOD (SECONDS)",
+                                style = AxTypography.labelSmall,
+                                color = colors.textSubtle,
+                                modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
+                            )
+                            PillToggle(
+                                options = periodChoices.map { "${it}s" },
+                                selectedIndex = periodChoices.indexOf(period).coerceAtLeast(0),
+                                onSelect = { period = periodChoices[it] },
+                                enabled = !controller.busy,
+                            )
+                        }
                     }
-                }
-                val error = formError ?: controller.saveError
-                if (error != null) {
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    val error = formError ?: controller.saveError
+                    if (error != null) {
+                        Text(
+                            text = error,
+                            style = AxTypography.bodySmall,
+                            color = colors.danger,
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        )
+                    }
+                    AxButton(
+                        label = if (editing) "Save changes" else "Save account",
+                        onClick = { submitManual() },
+                        enabled = !controller.busy,
+                        modifier = Modifier.padding(top = 16.dp),
                     )
-                }
-                Button(
-                    onClick = { submitManual() },
-                    enabled = !controller.busy,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth().padding(top = 18.dp).height(52.dp),
-                ) {
-                    Text(if (editing) "Save changes" else "Save account")
                 }
             } else {
-                OutlinedTextField(
-                    value = linkText,
-                    onValueChange = { linkText = it; formError = null; controller.clearSaveError() },
-                    label = { Text("Link or migration") },
-                    enabled = !controller.busy,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submitLink() }),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = authxFieldColors(),
-                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(128.dp),
-                )
-                Text(
-                    text = "Accepts otpauth://totp/… or otpauth://hotp/… links, or a Google Authenticator otpauth-migration:// QR link (multi-account imports are previewed first).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                val error = formError ?: controller.saveError
-                if (error != null) {
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                PaperTicket(contentPadding = PaddingValues(16.dp)) {
+                    OutlinedTextField(
+                        value = linkText,
+                        onValueChange = { linkText = it; formError = null; controller.clearSaveError() },
+                        label = { AxFieldLabel("Link or migration") },
+                        enabled = !controller.busy,
+                        textStyle = AxTypography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submitLink() }),
+                        shape = AxCutSmall,
+                        colors = authxFieldColors(),
+                        modifier = Modifier.fillMaxWidth().height(128.dp),
                     )
-                }
-                Button(
-                    onClick = { submitLink() },
-                    enabled = !controller.busy && linkText.isNotBlank(),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth().padding(top = 18.dp).height(52.dp),
-                ) {
-                    Text("Import account")
+                    Text(
+                        text = "Accepts otpauth://totp/… or otpauth://hotp/… links, or a Google Authenticator otpauth-migration:// QR link (multi-account imports are previewed first).",
+                        style = AxTypography.bodySmall,
+                        color = colors.textMuted,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    val error = formError ?: controller.saveError
+                    if (error != null) {
+                        Text(
+                            text = error,
+                            style = AxTypography.bodySmall,
+                            color = colors.danger,
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        )
+                    }
+                    AxButton(
+                        label = "Import account",
+                        onClick = { submitLink() },
+                        enabled = !controller.busy && linkText.isNotBlank(),
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
                 }
             }
         }
@@ -375,19 +375,23 @@ fun AccountFormScreen(controller: AuthXController, account: VaultAccount?) {
     if (confirmDelete && account != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete ${account.title()}?") },
-            text = { Text("This removes the account and its secret from the vault. It can't be undone.") },
+            shape = AxCut,
+            containerColor = colors.surface,
+            titleContentColor = colors.text,
+            textContentColor = colors.textMuted,
+            title = { Text("Delete ${account.title()}?", style = MaterialTheme.typography.titleLarge) },
+            text = { Text("This removes the account and its secret from the vault. It can't be undone.", style = AxTypography.bodyMedium, color = colors.textMuted) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
                     controller.deleteAccount(account.id)
                 }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text("Delete", style = AxTypography.labelLarge, color = colors.danger)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) {
-                    Text("Cancel")
+                    Text("Cancel", style = AxTypography.labelLarge, color = colors.textMuted)
                 }
             },
         )
