@@ -1,6 +1,6 @@
 # AuthX — Architecture & Plan
 
-**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26** · **M6 shipped 2026-12-26** · **M7 shipped 2026-12-26** · **M8 shipped 2026-12-26** · **M9 shipped 2026-12-26** · **M10–M12 shipped 2026-12-26 (v1.0.0)**
+**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26** · **M6 shipped 2026-12-26** · **M7 shipped 2026-12-26** · **M8 shipped 2026-12-26** · **M9 shipped 2026-12-26** · **M10–M12 shipped 2026-12-26 (v1.0.0)** · **M13 shipped 2026-12-29 (v1.1.0)**
 **Date:** 2026-12-25
 **Working name:** AuthX (workspace `~/.t3/projects/authx`)
 
@@ -598,6 +598,45 @@ import/export — no backend, no network permission.
     `e924dfa0d0d77faa5276e58ece4f4a3b49975838acc257acee58bfe3da87cb67`, commit `a6396da`,
     release id 191 on `xeroneon/authx-releases`, verified anonymously: download + sha256 +
     badging 10000/1.0.0 + apksigner cert + permissions).
+- **M13 — Paper Signal restyle + appearance modes. shipped 2026-12-29 (v1.1.0).**
+  - Approved `design/paper-signal/` mockup implemented in Compose: `AxPaperSignal` /
+    `AxCarbonSignal` tokens (`AxPaper #F0EFE8`, `AxPaperHi #FBFAF4`, `AxInk #0A0B09`,
+    `AxLimeDefault #C8FF14`, `AxAlert #FF5A1F`), bundled Archivo variable + Anton + IBM
+    Plex Mono fonts, die-cut `AxCut` cards/tickets/slabs, hard offset shadows, grain,
+    compact corner wedge, `LOCAL ONLY` ticket sticker, proof barcode and the Open Ring
+    mark kept inside its die-cut tile. Every screen restyled: Setup, Unlock, Vault
+    (compact ink receipt slab sized to account count, accent/lime top rail, search,
+    chips, copied row), Add/Edit account, Settings, About, QR scanner, Autofill auth
+    and Import preview dialog.
+  - Appearance follows MailX/DriveX: `Appearance.ThemeMode` = `System` (default) /
+    `Paper` (light) / `Carbon` (dark) stored as `theme`; `Material You accent`
+    (`dynamic_accent`, Android 12+ only, on by default matching MailX/DriveX) runs
+    `materialYouAccent()` over the system dynamic primary while paper/ink stay Paper
+    Signal, off uses Signal lime; `dynamic_color` migrates; below API 31 the switch is
+    disabled with the Android 12+ explanation. Controller exposes `themeMode`,
+    `dynamicAccent`, `updateThemeMode`, `setDynamicAccentEnabled`; MainActivity applies
+    live; AutofillAuthActivity reads ThemeStore. Segmented control uses radio semantics
+    (checkable/checked verified), accent switch uses switch semantics.
+  - QA: **178 JVM tests** (AppearanceTest rewritten: ThemeMode parsing/labels, dynamic
+    accent support at 31, subtitles, keys). Lint-vital + R8 release build pass with
+    dependency locks/verification. Emulator: signed v1.1.0 installed over signed
+    v1.0.0 keeping vault + GitHub test account; default fresh prefs show System +
+    Material You accent On; toggling Carbon + Material You off persists
+    `theme=dark`, `dynamic_accent=false` across force-stop/relaunch and shows `Off —
+    using the Signal lime accent`; Paper/System and Material You on/off behaved live
+    in the debug QA build (FLAG_SECURE temporarily off for visual captures, restored
+    before release). Visual QA covered Unlock, Vault, Settings, Add account, About and
+    QR camera/permission states in Paper + Material You and Carbon + lime; enabling
+    the final release restored FLAG_SECURE (app content blocked in screencap; only the
+    system navigation gesture bar visible). No screenshots of an unlocked vault are
+    committed. Not exercised: physical-device hardware/API 26–30 paths (see
+    `docs/device-qa.md`).
+  - **Released as Android v1.1.0** (`android-v1.1.0`, asset `authx-native-v1.1.0.apk`,
+    4,232,441 B, SHA-256
+    `7e6bf18de1864ff7e436af34e7bfb4cfc3d2aebe864cc73d2effc005addc5a4c`, source commit
+    `fc57bcc`, release id 253 on `xeroneon/authx-releases`, verified anonymously:
+    download + sha256 + badging 10100/1.1.0 + apksigner cert + permissions — same cert
+    `b6a7369f…d7be`, no INTERNET).
 - **Next: backlog** (none open — all extra suggestions implemented in v1.0.0). **Play Store
   distribution: skipped for now (owner decision, 2026-12-26)** — stay Forgejo / Obtainium.
   Any cloud sync remains a new product decision (would add a network permission).
