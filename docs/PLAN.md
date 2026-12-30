@@ -1,6 +1,6 @@
 # AuthX — Architecture & Plan
 
-**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26** · **M6 shipped 2026-12-26** · **M7 shipped 2026-12-26** · **M8 shipped 2026-12-26** · **M9 shipped 2026-12-26** · **M10–M12 shipped 2026-12-26 (v1.0.0)** · **M13 shipped 2026-12-29 (v1.1.0)**
+**Status:** v0.1 — **decisions locked 2026-12-25** · **M0 shipped 2026-12-25** · **M1 shipped 2026-12-25** · **M2 shipped 2026-12-25** · **M3 shipped 2026-12-25** · **M4 shipped 2026-12-25** · **M5 shipped 2026-12-26** · **M6 shipped 2026-12-26** · **M7 shipped 2026-12-26** · **M8 shipped 2026-12-26** · **M9 shipped 2026-12-26** · **M10–M12 shipped 2026-12-26 (v1.0.0)** · **M13 shipped 2026-12-29 (v1.1.0)** · **v1.1.1 Paper Signal icon shipped 2026-12-29**
 **Date:** 2026-12-25
 **Working name:** AuthX (workspace `~/.t3/projects/authx`)
 
@@ -632,11 +632,40 @@ import/export — no backend, no network permission.
     committed. Not exercised: physical-device hardware/API 26–30 paths (see
     `docs/device-qa.md`).
   - **Released as Android v1.1.0** (`android-v1.1.0`, asset `authx-native-v1.1.0.apk`,
-    4,232,441 B, SHA-256
+    4,232,441 bytes, SHA-256
     `7e6bf18de1864ff7e436af34e7bfb4cfc3d2aebe864cc73d2effc005addc5a4c`, source commit
     `fc57bcc`, release id 253 on `xeroneon/authx-releases`, verified anonymously:
     download + sha256 + badging 10100/1.1.0 + apksigner cert + permissions — same cert
     `b6a7369f…d7be`, no INTERNET).
+- **v1.1.1 — Paper Signal launcher icon + T3 Code project icon. shipped 2026-12-29.**
+  - `docs/icon-concepts/` Option D: adaptive `ic_launcher_background` = warm paper
+    (`#F0EFE8`) + acid-lime (`#C8FF14`) `M108,0 V108 H0 Z` wedge; `ic_launcher_foreground`
+    = ×0.93 chamfered ink (`#0A0B09`) slab + lime Open Ring (head dot at arc end
+    `#FBFAF4`, paper keyhole `#F0EFE8`); `ic_launcher_monochrome` = slab outline + ring +
+    keyhole white alpha mask (themed icons); glyph max radius **29.11 dp** inside r=33
+    safe circle. Quick Settings `ic_tile_authx` keeps the bold 24 dp Open Ring with the
+    head dot moved to the upper-right arc end. `assets/icon.svg` is the MailX/DriveX-style
+    family tile (104-unit rounded-square clip, paper + lime wedge, x0.93 mark) and is also
+    the T3 Code project icon. `generate.py` now writes Option D master/sheet and a 4-row
+    comparison; docs icon README and root README updated.
+  - **T3 Code project** `4166ff68-3f8a-4921-bbd2-3a857a7e8b66`: `t3_project_update` set
+    `faviconPath=/home/hermes/.t3/projects/authx/assets/icon.svg` and cleared
+    `projectIcon` (`null`; old lucide shield-check teal) — verified in
+    `projection_projects`.
+  - QA: **178 JVM tests**; lint-vital + R8 release build with dependency locks/verification.
+    Android 14 emulator: signed v1.1.1 installed over signed v1.1.0 keeping vault, GitHub
+    account and `theme=system` / `dynamic_accent=true`; Unlock shows `AUTHX V1.1.1`;
+    Settings → Apps → AuthX rendered the new adaptive tile — pixel probes confirm paper
+    `#F0EFE8`, lime `#C8FF14`, ink `#0A0B09`; 106 px tile and 73 px ink slab share the same
+    center (no clipping/offset). `FLAG_SECURE` still blocks app content. QS tile geometry
+    compiled; physical launcher/themed-icon and QS UI rendering remain in
+    `docs/device-qa.md`.
+  - **Released as Android v1.1.1** (`android-v1.1.1`, asset `authx-native-v1.1.1.apk`,
+    4,231,629 bytes, SHA-256
+    `3d599104be560a4f42f04855da3f2b4969513b090270f93bd3d7a6f92d688951`, source commit
+    `3ae51b0`, release id 255 on `xeroneon/authx-releases`, verified anonymously: download
+    + sha256 + badging 10101/1.1.1 + apksigner cert `b6a7369f…d7be` + permissions, no
+    INTERNET; installed device APK hash matches the published asset).
 - **Next: backlog** (none open — all extra suggestions implemented in v1.0.0). **Play Store
   distribution: skipped for now (owner decision, 2026-12-26)** — stay Forgejo / Obtainium.
   Any cloud sync remains a new product decision (would add a network permission).
