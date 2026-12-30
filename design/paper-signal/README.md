@@ -70,8 +70,12 @@ reference for the shipped Compose screens.
 - Preserved invariants: `FLAG_SECURE` (screenshots blocked in release), no
   INTERNET permission, lock on stop, import preview confirmation, privacy
   masking, 30 s clipboard clear, HOTP explicit advancement.
-- The launcher icon was not changed; the Open Ring remains the mark inside the
-  Paper Signal tile.
+- The launcher icon is now the Paper Signal tile (Option D in
+  `docs/icon-concepts/`): warm paper + lime wedge behind the chamfered ink slab
+  with the lime Open Ring, paper-highlight head dot at the arc end and paper
+  keyhole. `assets/icon.svg` is the family brand tile and T3 Code project icon;
+  the Quick Settings tile keeps the bold 24dp Open Ring with the same head-dot
+  position.
 
 Mockup data (accounts/codes) in `index.html` is illustrative only; the live app
 screenshots stay out of the repo because unlocked vaults show live codes.

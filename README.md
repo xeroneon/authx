@@ -24,7 +24,8 @@ docs/            PLAN.md (source of truth), build-apk.md, device-qa.md
 
 ## Status
 
-M1–M3 shipped:
+Latest: **v1.1.1 — Paper Signal launcher icon** (Android v1.1.0 shipped the Paper Signal
+restyle). M1–M3 shipped:
 - **Vault & codes:** passphrase setup/unlock, local AES-256-GCM vault, live TOTP codes with
   countdown, tap-to-copy (auto-clearing clipboard), add manual / `otpauth://` link / QR scan,
   edit/delete, screenshot blocking. Optional **biometric unlock** (Android Keystore-wrapped
@@ -55,15 +56,18 @@ M1–M3 shipped:
   setup, settings and form screens with a deeper ink/porcelain palette and gradient
   backdrop. Glyph attribution in [CREDITS.md](CREDITS.md).
 
-- **Launcher icon redesign (M9):** the **Open Ring** mark is now the Android launcher icon
-  (midnight ink plate, teal glow, countdown arc + head dot + keyhole) with adaptive
-  foreground/background and an Android 13+ monochrome layer for themed icons.
-- **Appearance & accessibility (M8):** Settings → Appearance → **Material You colors** switch
-  (off by default, Android 12+) makes AuthX follow the wallpaper/system dynamic palette in
-  light and dark mode; the main vault, lock/autofill auth screens and backdrop all follow it.
-  Single-choice pills expose radio semantics with 48 dp targets; the appearance row is a
-  proper switch. Rejected launcher icon concepts (B/C) are archived in
-  [docs/icon-concepts/](docs/icon-concepts/README.md) (Option A applied in M9).
+- **Launcher icon redesign (M9 → M13):** the **Open Ring** mark became the Android launcher
+  icon in M9 (midnight ink plate + teal glow); since v1.1.1 it sits on the Paper Signal tile
+  (paper + lime wedge, chamfered ink slab) with adaptive foreground/background and an
+  Android 13+ monochrome layer for themed icons. `assets/icon.svg` is the same mark used as
+  the T3 Code project icon.
+- **Paper Signal restyle & appearance (M13, v1.1.0):** warm paper / carbon ink / acid lime
+  design system across every screen with bundled Archivo, Anton and IBM Plex Mono;
+  Settings → Appearance → **Theme** (`System` / `Paper` / `Carbon`) plus the **Material You
+  accent** switch (on by default on Android 12+, matching MailX/DriveX; off uses Signal
+  lime). Option D — Paper Signal replaces the M9 teal Open Ring launcher icon in v1.1.1;
+  historical icon concepts (A/B/C) are archived in
+  [docs/icon-concepts/](docs/icon-concepts/README.md).
 
 - **Imports & backup health (M10):** **Google Authenticator migration QR/link** import
   (`otpauth-migration://`, pure-Kotlin protobuf parser, works from Scan QR, Paste link or a

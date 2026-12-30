@@ -21,6 +21,11 @@ MINT = "#99F6E4"
 PORCELAIN = "#F2F7F8"
 PAPER = "#F4F9FA"
 FONT = "DejaVu Sans, Noto Sans, sans-serif"
+# Paper Signal (current app look; Option D, applied 2026-12-29)
+PS_PAPER = "#F0EFE8"
+PS_PAPER_HI = "#FBFAF4"
+PS_INK = "#0A0B09"
+PS_LIME = "#C8FF14"
 
 OPTIONS = {
     "A": {
@@ -37,6 +42,11 @@ OPTIONS = {
         "name": "Arch A",
         "tag": "deep teal gradient · rounded A + pulse dot",
         "file": "option-c-arch-a",
+    },
+    "D": {
+        "name": "Paper Signal",
+        "tag": "warm paper + lime wedge · ink slab + lime Open Ring",
+        "file": "option-d-paper-signal",
     },
 }
 
@@ -121,10 +131,17 @@ def defs(opt: str) -> str:
             '<stop offset="1" stop-color="#99F6E4" stop-opacity="0"/>'
             "</radialGradient>"
         )
+    if opt == "D":
+        return ""
     raise ValueError(opt)
 
 
 def background(opt: str) -> str:
+    if opt == "D":
+        return (
+            f'<rect x="0" y="0" width="108" height="108" fill="{PS_PAPER}"/>'
+            f'<path d="M108,0 V108 H0 Z" fill="{PS_LIME}"/>'
+        )
     return (
         f'<rect x="0" y="0" width="108" height="108" fill="url(#bg{opt})"/>'
         f'<rect x="0" y="0" width="108" height="108" fill="url(#glow{opt})"/>'
@@ -188,6 +205,34 @@ def glyph(opt: str, mono: bool = False, mono_color: str = "#FFFFFF") -> str:
         dx, dy, dr = g["dot"]
         dot = f'<circle cx="{f(dx)}" cy="{f(dy)}" r="{f(dr)}" fill="{mono_color if mono else MINT}"/>'
         return a + bar + dot
+    if opt == "D":
+        # Paper Signal icon: warm paper + lime wedge (background), chamfered carbon-ink
+        # slab + lime Open Ring with paper keyhole (foreground), scaled x0.93 like the
+        # MailX/DriveX brand tiles. Monochrome keeps the slab outline + ring + keyhole.
+        slab_d = "M40,26 H68 L82,40 V68 L68,82 H40 L26,68 V40 Z"
+        arc_d = "M75.291,56.992 A21.5,21.5 0 1,1 67.237,37.058"
+        head_d = "M61.437,37.058 a5.8,5.8 0 1,1 11.6,0 a5.8,5.8 0 1,1 -11.6,0"
+        key_circle_d = "M47.8,54 a6.2,6.2 0 1,1 12.4,0 a6.2,6.2 0 1,1 -12.4,0"
+        key_stem_d = "M51.2,58 a2.8,2.8 0 0,1 5.6,0 v6.6 a2.8,2.8 0 0,1 -5.6,0 z"
+        if mono:
+            return (
+                '<g transform="translate(54 54) scale(0.93) translate(-54 -54)">'
+                f'<path d="{slab_d}" fill="none" stroke="{mono_color}" stroke-width="3" stroke-linejoin="round"/>'
+                f'<path d="{arc_d}" fill="none" stroke="{mono_color}" stroke-width="7" stroke-linecap="round"/>'
+                f'<path d="{head_d}" fill="{mono_color}"/>'
+                f'<path d="{key_circle_d}" fill="{mono_color}"/>'
+                f'<path d="{key_stem_d}" fill="{mono_color}"/>'
+                "</g>"
+            )
+        return (
+            '<g transform="translate(54 54) scale(0.93) translate(-54 -54)">'
+            f'<path d="{slab_d}" fill="{PS_INK}"/>'
+            f'<path d="{arc_d}" fill="none" stroke="{PS_LIME}" stroke-width="8.5" stroke-linecap="round"/>'
+            f'<path d="{head_d}" fill="{PS_PAPER_HI}"/>'
+            f'<path d="{key_circle_d}" fill="{PS_PAPER}"/>'
+            f'<path d="{key_stem_d}" fill="{PS_PAPER}"/>'
+            "</g>"
+        )
     raise ValueError(opt)
 
 
@@ -292,11 +337,11 @@ def write_option_sheet(opt: str) -> pathlib.Path:
 
 
 def write_comparison() -> pathlib.Path:
-    W, H = 1020, 3 * 248 + 10
+    W, H = 1020, 4 * 248 + 10
     inner = option_sheet_svg("A")[0]
     # Strip the outer <svg> wrapper of each per-option sheet and stack them.
     rows = []
-    for i, opt in enumerate("ABC"):
+    for i, opt in enumerate("ABCD"):
         s = option_sheet_svg(opt)[0]
         body = s.split(">", 1)[1].rsplit("</svg>", 1)[0]
         # make gradient/clip ids unique per row
